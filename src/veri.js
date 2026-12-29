@@ -1,9 +1,4 @@
-export const GEMINI_MODEL = 'gemini-3.0-flash';
-export const GEMINI_FALLBACK_MODELS = [
-  'gemini-3.0-flash',
-  'gemini-3.0-flash-lite',
-  'gemini-3-flash',
-];
+export const GEMINI_MODEL = 'gemini-2.5-flash';
 export const BESIN_ONBELLEK_KEY = 'besin_onbellek_v2';
 export const KULLANICI_OLCU_KEY = 'kullanici_olcu_duzeltmeleri_v1';
 
@@ -46,47 +41,26 @@ export const guvenliJsonCoz = (hamMetin = '', beklenen = 'object') => {
 };
 
 export const geminiMetinSor = async (prompt, apiKey) => {
-  const models =
-    Array.isArray(GEMINI_FALLBACK_MODELS) && GEMINI_FALLBACK_MODELS.length > 0
-      ? GEMINI_FALLBACK_MODELS
-      : [GEMINI_MODEL];
   const key = (apiKey || kaliciApiKeyOku()).trim();
-  if (!key) throw new Error('Profil sekmesinden Gemini API anahtarını girmelisin.');
-
-  const hatalar = [];
-  for (const model of models) {
-    try {
-      const res = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/' +
-          model +
-          ':generateContent?key=' +
-          encodeURIComponent(key),
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-        }
-      );
-      const data = await res.json();
-      if (res.ok) return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      hatalar.push(`${model}: ${data.error?.message || `HTTP ${res.status}`}`);
-    } catch (err) {
-      hatalar.push(`${model}: ${err?.message || 'Ağ hatası'}`);
-    }
+  if (!key) {
+    throw new Error('Profil sekmesinden Gemini API anahtarını girmelisin.');
   }
-  throw new Error(hatalar[0] || 'Gemini API isteği başarısız oldu.');
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${key}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+      }),
+    }
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error?.message || 'Gemini API isteği başarısız oldu.');
+  }
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
 };
-
-export async function yemekAnalizEt(metinOrGorsel, opts = {}) {
-  const isObj = typeof metinOrGorsel === 'object' && metinOrGorsel !== null;
-  const metin = isObj
-    ? metinOrGorsel.metin || metinOrGorsel.prompt || ''
-    : String(metinOrGorsel || '');
-  const prompt =
-    opts?.prompt ||
-    `Şu yemeğin tahmini kalori ve makro (protein, karbonhidrat, yağ) değerlerini JSON olarak döndür: ${metin}`;
-  return await geminiMetinSor(prompt, opts?.apiKey);
-}
 
 export const GUN_ISIMLERI = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 export const AY_ISIMLERI = [
@@ -185,6 +159,7 @@ export const KATEGORI_OLCU_PROFILLERI = {
 };
 
 export const BESIN_VERITABANI = [
+  // --- SARMA / DOLMA / BÖREK / HAMUR İŞLERİ (KAŞIK YOK, ADET GRAMAJI DOĞRU, PİŞMİŞ/ÇİĞ SORMAZ) ---
   {
     id: 'zeytinyagli_yaprak_sarmasi',
     ad: 'Zeytinyağlı Yaprak Sarması',
@@ -342,6 +317,8 @@ export const BESIN_VERITABANI = [
       { id: 'gram', etiket: 'Gram', unit: 'g', grams: 1, rawGrams: 1, varsayilan: 65 },
     ],
   },
+
+  // --- TAHIL / PİLAV / MAKARNA / BAKLİYAT (PİŞMİŞ / ÇİĞ SORAR) ---
   {
     id: 'pirinc_pilavi',
     ad: 'Pirinç Pilavı',
@@ -487,6 +464,8 @@ export const BESIN_VERITABANI = [
     cooked100: { kcal: 108, p: 5.8, k: 4.2, y: 7.5 },
     servings: KATEGORI_OLCU_PROFILLERI.ev_yemegi,
   },
+
+  // --- ET / TAVUK / BALIK / KÖFTE (PİŞMİŞ / ÇİĞ GRAMAJ FARKINI HESAPLAR) ---
   {
     id: 'tavuk_gogsu',
     ad: 'Tavuk Göğsü (Izgara / Haşlama)',
@@ -596,6 +575,8 @@ export const BESIN_VERITABANI = [
     cooked100: { kcal: 198, p: 23.0, k: 2.5, y: 10.5 },
     servings: KATEGORI_OLCU_PROFILLERI.et_tavuk_balik,
   },
+
+  // --- SÜT ÜRÜNLERİ & KAHVALTILIKLAR (YOĞURT PİŞMİŞ/ÇİĞ SORMAZ!) ---
   {
     id: 'yogurt',
     ad: 'Ev / Tam Yağlı Yoğurt',
@@ -731,6 +712,8 @@ export const BESIN_VERITABANI = [
     cooked100: { kcal: 595, p: 25.0, k: 16.0, y: 49.0 },
     servings: KATEGORI_OLCU_PROFILLERI.tohum_yag,
   },
+
+  // --- MEYVE / SEBZE & KURUYEMİŞLER ---
   {
     id: 'muz',
     ad: 'Muz',
@@ -802,6 +785,8 @@ export const BESIN_VERITABANI = [
       { id: 'gram', etiket: 'Gram', unit: 'g', grams: 1, rawGrams: 1, varsayilan: 20 },
     ],
   },
+
+  // --- TÜRKİYE SPORCU TAKVİYELERİ (HIQ, PROTEINOCEAN, BIGJOY, HARDLINE) ---
   {
     id: 'hiq_puding',
     ad: 'HIQ Protein Puding',
@@ -846,6 +831,8 @@ export const BESIN_VERITABANI = [
       { id: 'gram', etiket: 'Gram', unit: 'g', grams: 1, rawGrams: 1, varsayilan: 50 },
     ],
   },
+
+  // --- İÇECEKLER ---
   {
     id: 'filtre_kahve',
     ad: 'Filtre / Türk Kahvesi (Şekersiz)',
@@ -913,7 +900,6 @@ export const KARISIM_SIVILARI = [
   { id: 'sut_laktozsuz', ad: 'Laktozsuz Süt', kcal100: 45, p100: 3.1, k100: 4.7, y100: 1.5, suKatsayi: 0.85 },
   { id: 'sut_yarim', ad: 'Yarım Yağlı Süt', kcal100: 47, p100: 3.2, k100: 4.8, y100: 1.5, suKatsayi: 0.85 },
   { id: 'sut_tam', ad: 'Tam Yağlı Süt', kcal100: 62, p100: 3.1, k100: 4.7, y100: 3.4, suKatsayi: 0.85 },
-  { id: 'sut_yagsiz', ad: 'Yağsız Süt', kcal100: 35, p100: 3.4, k100: 5.0, y100: 0.1, suKatsayi: 0.88 },
 ];
 
 export const YAG_TURLERI = [
@@ -1095,54 +1081,17 @@ export const metinAyristir = (ham = '') => {
   };
 };
 
-const NITELEYICI_KELIMELER = new Set([
-  'sos', 'soslu', 'yogurtlu', 'kremali', 'acili', 'peynirli',
-  'mantarli', 'kiymali', 'tavuklu', 'etli', 'firinda', 'kizarmis',
-  'baharatli', 'sarimsakli', 'domatesli', 'sebzeli',
-]);
-
 export const katalogdaBesinBul = (sorgu = '', ekstra = []) => {
   const n = trNorm(sorgu);
   if (!n) return [];
-  const kelimeler = n.split(/\s+/).filter(Boolean);
-  const havuz = [...ekstra, ...BESIN_VERITABANI].filter((item) => item?.ad && !item.hazirOgunMu);
-
-  const puanli = havuz
-    .map((item) => {
-      const adNorm = trNorm(item.ad);
-      const tetikler = (item.tetikleyiciler || []).map(trNorm);
-      const birlesikMetin = `${adNorm} ${tetikler.join(' ')}`;
-
-      if (adNorm === n || tetikler.includes(n)) {
-        return { item, skor: 100 };
-      }
-
-      const tumKelimelerVar = kelimeler.every(
-        (k) => adNorm.includes(k) || tetikler.some((t) => t.includes(k))
-      );
-      if (tumKelimelerVar) {
-        return { item, skor: 80 - Math.max(0, adNorm.length - n.length) * 0.1 };
-      }
-
-      const sorguNiteleyicileri = kelimeler.filter((k) => NITELEYICI_KELIMELER.has(k));
-      if (sorguNiteleyicileri.length > 0) {
-        const niteleyiciEslesiyor = sorguNiteleyicileri.every((k) => birlesikMetin.includes(k));
-        if (!niteleyiciEslesiyor) return null;
-      }
-
-      if (kelimeler.length === 1) {
-        const tek = kelimeler[0];
-        if (adNorm.includes(tek) || tetikler.some((t) => t.includes(tek))) {
-          return { item, skor: 50 };
-        }
-      }
-
-      return null;
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.skor - a.skor);
-
-  return puanli.map((x) => x.item);
+  const havuz = [...ekstra, ...BESIN_VERITABANI];
+  return havuz.filter((item) => {
+    if (!item?.ad || item.hazirOgunMu) return false;
+    const tetikler = (item.tetikleyiciler || []).map(trNorm);
+    if (tetikler.some((t) => t === n || n.includes(t))) return true;
+    const adNorm = trNorm(item.ad);
+    return adNorm.includes(n) || n.split(/\s+/).every((k) => k && adNorm.includes(k));
+  });
 };
 
 export const openFoodFactsTurkiyeAra = async (sorgu = '') => {
@@ -1198,7 +1147,6 @@ export const onbellegeBesinKaydet = (urun = {}) => {
       kategori: urun.kategori || 'ev_yemegi',
       varsayilanDurum: urun.varsayilanDurum || 'cooked',
       durumSor: Boolean(urun.durumSor),
-      karisimSor: Boolean(urun.karisimSor),
       pismisEtiket: urun.pismisEtiket || 'Pişmiş',
       cigEtiket: urun.cigEtiket || 'Pişmemiş / Çiğ',
       raw100: urun.raw100 || durum100Getir(urun, 'raw'),
