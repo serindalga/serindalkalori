@@ -1,5 +1,11 @@
-export const GEMINI_MODEL = 'gemini-2.5-flash';
-export const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+export const GEMINI_MODEL = 'gemini-3.0-flash';
+export const GEMINI_FALLBACK_MODELS = [
+  'gemini-3.0-flash',
+  'gemini-3.0-flash-lite',
+  'gemini-3-flash',
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
+];
 export const BESIN_ONBELLEK_KEY = 'besin_onbellek_v2';
 export const KULLANICI_OLCU_KEY = 'kullanici_olcu_duzeltmeleri_v1';
 
@@ -42,11 +48,13 @@ export const guvenliJsonCoz = (hamMetin = '', beklenen = 'object') => {
 };
 
 export const geminiMetinSor = async (prompt, apiKey) => {
-  const models = Array.isArray(GEMINI_FALLBACK_MODELS)
-    ? GEMINI_FALLBACK_MODELS
-    : [GEMINI_MODEL, 'gemini-2.0-flash'];
+  const models =
+    Array.isArray(GEMINI_FALLBACK_MODELS) && GEMINI_FALLBACK_MODELS.length > 0
+      ? GEMINI_FALLBACK_MODELS
+      : [GEMINI_MODEL];
   const key = (apiKey || kaliciApiKeyOku()).trim();
   if (!key) throw new Error('Profil sekmesinden Gemini API anahtarını girmelisin.');
+
   let sonHata = 'Gemini API isteği başarısız oldu.';
   for (const model of models) {
     try {
@@ -1118,8 +1126,6 @@ export const katalogdaBesinBul = (sorgu = '', ekstra = []) => {
         return { item, skor: 80 - Math.max(0, adNorm.length - n.length) * 0.1 };
       }
 
-      // Kullanıcı özel bir niteleyici yazdıysa (örn. "soslu makarna", "yoğurtlu sos")
-      // ve ürün metninde o niteleyici yoksa alakasız sade ürünü döndürme.
       const sorguNiteleyicileri = kelimeler.filter((k) => NITELEYICI_KELIMELER.has(k));
       if (sorguNiteleyicileri.length > 0) {
         const niteleyiciEslesiyor = sorguNiteleyicileri.every((k) => birlesikMetin.includes(k));
