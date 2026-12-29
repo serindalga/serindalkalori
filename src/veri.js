@@ -3,8 +3,6 @@ export const GEMINI_FALLBACK_MODELS = [
   'gemini-3.0-flash',
   'gemini-3.0-flash-lite',
   'gemini-3-flash',
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
 ];
 export const BESIN_ONBELLEK_KEY = 'besin_onbellek_v2';
 export const KULLANICI_OLCU_KEY = 'kullanici_olcu_duzeltmeleri_v1';
@@ -55,7 +53,7 @@ export const geminiMetinSor = async (prompt, apiKey) => {
   const key = (apiKey || kaliciApiKeyOku()).trim();
   if (!key) throw new Error('Profil sekmesinden Gemini API anahtarını girmelisin.');
 
-  let sonHata = 'Gemini API isteği başarısız oldu.';
+  const hatalar = [];
   for (const model of models) {
     try {
       const res = await fetch(
@@ -71,12 +69,12 @@ export const geminiMetinSor = async (prompt, apiKey) => {
       );
       const data = await res.json();
       if (res.ok) return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      sonHata = data.error?.message || `HTTP ${res.status}`;
+      hatalar.push(`${model}: ${data.error?.message || `HTTP ${res.status}`}`);
     } catch (err) {
-      sonHata = err?.message || sonHata;
+      hatalar.push(`${model}: ${err?.message || 'Ağ hatası'}`);
     }
   }
-  throw new Error(sonHata);
+  throw new Error(hatalar[0] || 'Gemini API isteği başarısız oldu.');
 };
 
 export async function yemekAnalizEt(metinOrGorsel, opts = {}) {

@@ -18,6 +18,18 @@ const oku = (k, y) => {
   try { const r = localStorage.getItem(k); return r ? (JSON.parse(r) ?? y) : y; } catch { return y; }
 };
 
+const yerelTarihStr = (tarih = new Date()) => {
+  const y = tarih.getFullYear();
+  const m = String(tarih.getMonth() + 1).padStart(2, '0');
+  const g = String(tarih.getDate()).padStart(2, '0');
+  return `${y}-${m}-${g}`;
+};
+
+const isoToYerelDate = (iso) => {
+  const [y, m, g] = String(iso || yerelTarihStr()).split('-').map(Number);
+  return new Date(y || 2026, (m || 1) - 1, g || 1);
+};
+
 function ProfilSekmesi({ bugunStr, profil, setProfil, guncelHedefler, hesaplaBmr, olcuKayitlari, setOlcuKayitlari, formatTarih }) {
   const [olcuTarihi, setOlcuTarihi] = useState(bugunStr);
   const [olcuForm, setOlcuForm] = useState({ bel: '', kalca: '', gogus: '', kol: '', bacak: '', boyun: '' });
@@ -205,7 +217,7 @@ Bu kişi için günlük ideal kalori, protein, karbonhidrat, yağ ve su hedefini
 }
 
 export default function App() {
-  const bugunStr = new Date().toISOString().split('T')[0];
+  const bugunStr = yerelTarihStr();
   const [aktifSekme, setAktifSekme] = useState('ozet');
   const [seciliTarih, setSeciliTarih] = useState(bugunStr);
   const [takvimAcik, setTakvimAcik] = useState(false);
@@ -225,7 +237,6 @@ export default function App() {
     suHedefMl: 2500, ...oku('user_profil_v2', {}),
   }));
 
-  // Öğün Ekle & Akıllı Onay State'leri
   const [modalTur, setModalTur] = useState(null);
   const [duzenlenenId, setDuzenlenenId] = useState(null);
   const [ogunBaslik, setOgunBaslik] = useState('');
@@ -240,7 +251,6 @@ export default function App() {
   const [onayAdaylari, setOnayAdaylari] = useState([]);
   const [markaSonuclari, setMarkaSonuclari] = useState([]);
 
-  // Porsiyon Düzenleme Modalı
   const [porsiyonModal, setPorsiyonModal] = useState(null);
   const [seciliServingId, setSeciliServingId] = useState('gram');
   const [miktarInput, setMiktarInput] = useState('1');
@@ -251,20 +261,17 @@ export default function App() {
   const [karisimMl, setKarisimMl] = useState('200');
   const [aktif100Form, setAktif100Form] = useState({ kcal: '0', p: '0', k: '0', y: '0' });
 
-  // Kompakt Pişirme Yağı (İsteğe bağlı açılır)
   const [yagPanelAcik, setYagPanelAcik] = useState(false);
   const [seciliYagId, setSeciliYagId] = useState('zeytinyagi');
   const [hedefKalemId, setHedefKalemId] = useState(null);
 
-  // Antrenman Bölümü State'leri
-  const [seciliSpor, setSeciliSpor] = useState(AKTIVITE_KATSAYILARI[0]);
+  const [seciliSpor, setSeciliSpor] = useState(AKTIVITE_KATSAYILARI[0] || { id: 'yuruyus', ad: 'Yürüyüş', met: 3.5 });
   const [sureDk, setSureDk] = useState('45');
   const [sporYogunluk, setSporYogunluk] = useState('orta');
   const [manuelSporKcal, setManuelSporKcal] = useState('');
   const [sporAiNotu, setSporAiNotu] = useState('');
   const [sporAiYukleniyor, setSporAiYukleniyor] = useState(false);
 
-  // Sıvı & Sabitler State'leri
   const [sabitArama, setSabitArama] = useState('');
   const [sabitAiYukleniyor, setSabitAiYukleniyor] = useState(false);
   const [suInput, setSuInput] = useState('');
@@ -274,7 +281,6 @@ export default function App() {
   const [manuelIcecekAcik, setManuelIcecekAcik] = useState(false);
   const [manuelIcecek, setManuelIcecek] = useState({ ad: '', ml: '200', kcal: '0', kafeinMg: '0' });
 
-  // Tüm sıvı listesi (veri.js içinde laktozsuz yoksa bile burada garanti olsun)
   const tumKarisimSivilari = React.useMemo(() => {
     const baz = Array.isArray(KARISIM_SIVILARI) ? [...KARISIM_SIVILARI] : [];
     const ekstra = [
@@ -355,7 +361,6 @@ export default function App() {
     baslat();
   };
 
-  // Günlük Hesaplar & Sıvı Ayrımı
   const gunlukListe = tumKayitlar[seciliTarih] || [];
   const ogunIciSivilar = gunlukListe
     .filter((i) => i.tur !== 'icecek' && i.tur !== 'aktivite')
@@ -388,21 +393,21 @@ export default function App() {
   const toplamY = Math.round(gunlukListe.reduce((a, b) => a + (b.y || 0), 0));
 
   const tarihKaydir = (gunFarki) => {
-    const [y, m, g] = seciliTarih.split('-').map(Number);
-    const d = new Date(y, (m || 1) - 1, (g || 1) + gunFarki);
-    setSeciliTarih(d.toISOString().split('T')[0]);
+    const d = isoToYerelDate(seciliTarih);
+    d.setDate(d.getDate() + gunFarki);
+    setSeciliTarih(yerelTarihStr(d));
   };
 
   const formatTarih = (iso) => {
-    const [y, m, g] = String(iso || bugunStr).split('-').map(Number);
-    const fark = Math.round((new Date(y, (m || 1) - 1, g || 1) - new Date(bugunStr)) / 86400000);
+    const hedef = isoToYerelDate(iso);
+    const bugun = isoToYerelDate(bugunStr);
+    const fark = Math.round((hedef - bugun) / 86400000);
     if (fark === 0) return 'Bugün';
     if (fark === -1) return 'Dün';
     if (fark === 1) return 'Yarın';
-    return `${g} ${AY_ISIMLERI[(m || 1) - 1]}`;
+    return `${hedef.getDate()} ${AY_ISIMLERI[hedef.getMonth()]}`;
   };
 
-  // Ortak AI Besin Çözümleyici (Öğün Ekle + Sabitler Sekmesi Ortak Kullanır)
   const aiBesinBilgisiGetir = async (soruMetni) => {
     const prompt = `Sen Türk mutfağına ve Türkiye paketli ürünlerine hakim uzman bir diyetisyensin.
 Kullanıcı girdisi: "${soruMetni}"
@@ -436,7 +441,6 @@ Kullanıcı girdisi: "${soruMetni}"
     });
   };
 
-  // 1. Önce Yerel Veritabanı, 2. Yoksa AI Akıllı Ayrıştırma
   const akilliYemekAnalizEt = async (metin) => {
     const temiz = String(metin || '').trim();
     if (!temiz) return;
@@ -535,7 +539,6 @@ Kullanıcı girdisi: "${soruMetni}"
     setOnayAdaylari((p) => p.filter((x) => x.uid !== aday.uid));
   };
 
-  // Pişirme yağı seçilen yemeğin İÇİNE otomatik eklenir
   const yemeginIcineYagEkle = (olcu) => {
     if (!ogunKalemleri.length) {
       alert('Önce yukarıdan yemeği ekle, seçtiğin pişirme yağı otomatik o yemeğin içine eklenecek.');
@@ -577,10 +580,12 @@ Kullanıcı girdisi: "${soruMetni}"
   };
 
   const fotoAnaliz = async (dataUrl) => {
+    const apiKey = profil.apiKey || kaliciApiKeyOku();
+    if (!apiKey) { setAiHata('Önce Profil sekmesinden Gemini API anahtarını gir.'); return; }
     setAiYukleniyor(true); setAiHata('');
     try {
       const [meta, base64] = dataUrl.split(',');
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${profil.apiKey || kaliciApiKeyOku()}`, {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [
           { text: 'Fotoğraftaki besinleri JSON dizi döndür: [{"ad":"Ürün","tahminiGram":150,"kcal100":120,"p100":10,"k100":15,"y100":4}]' },
@@ -653,7 +658,6 @@ Kullanıcı girdisi: "${soruMetni}"
 
   return (
     <div className="min-h-screen bg-[#09090b] text-zinc-100 max-w-md mx-auto font-sans" style={{ paddingTop: 'max(14px, env(safe-area-inset-top))', paddingBottom: 'calc(84px + env(safe-area-inset-bottom))' }}>
-      {/* ==================== BUGÜN MENÜSÜ ==================== */}
       {aktifSekme === 'ozet' && (
         <div className="px-4 space-y-4">
           <div className="flex items-center justify-between bg-zinc-900/90 border border-zinc-800 rounded-2xl px-2.5 py-2">
@@ -671,8 +675,9 @@ Kullanıcı girdisi: "${soruMetni}"
 
           <div className="grid grid-cols-7 gap-1 bg-zinc-900/60 p-1.5 rounded-2xl border border-zinc-800/80">
             {Array.from({ length: 7 }, (_, i) => {
-              const d = new Date(seciliTarih); d.setDate(d.getDate() + i - 3);
-              const iso = d.toISOString().split('T')[0];
+              const d = isoToYerelDate(seciliTarih);
+              d.setDate(d.getDate() + i - 3);
+              const iso = yerelTarihStr(d);
               const secili = iso === seciliTarih;
               return (
                 <button key={iso} onClick={() => setSeciliTarih(iso)} className={`flex flex-col items-center py-1.5 rounded-xl transition ${secili ? 'bg-emerald-500 text-zinc-950 font-black shadow-lg shadow-emerald-500/20' : pazarGunuMu(iso) ? 'text-rose-300' : 'text-zinc-400'}`}>
@@ -803,7 +808,6 @@ Kullanıcı girdisi: "${soruMetni}"
         </div>
       )}
 
-      {/* ==================== SIVI SEKMESİ ==================== */}
       {aktifSekme === 'sivi' && (
         <div className="px-4 pt-3 space-y-4">
           <div className="flex items-center justify-between">
@@ -903,7 +907,6 @@ Kullanıcı girdisi: "${soruMetni}"
         </div>
       )}
 
-      {/* ==================== SABİTLER SEKMESİ (KATALOG + AI ENTEGRE) ==================== */}
       {aktifSekme === 'sabitler' && (
         <div className="px-4 pt-3 space-y-4">
           <h1 className="text-xl font-extrabold text-white flex items-center gap-2"><PlusCircle className="text-amber-400" /> Sabit Ürünler & Hazır Öğünler</h1>
@@ -982,7 +985,6 @@ Kullanıcı girdisi: "${soruMetni}"
 
       {aktifSekme === 'profil' && <ProfilSekmesi bugunStr={bugunStr} profil={profil} setProfil={setProfil} guncelHedefler={guncelHedefler} hesaplaBmr={hesaplaBmr} olcuKayitlari={olcuKayitlari} setOlcuKayitlari={setOlcuKayitlari} formatTarih={formatTarih} />}
 
-      {/* Alt Navigasyon */}
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/95 backdrop-blur-xl border-t border-zinc-800" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="max-w-md mx-auto flex justify-around py-2">
           {[{ id: 'ozet', ad: 'Bugün', ikon: Home }, { id: 'sivi', ad: 'Sıvı', ikon: Droplets }, { id: 'sabitler', ad: 'Sabitler', ikon: Star }, { id: 'gecmis', ad: 'Analiz', ikon: BarChart3 }, { id: 'profil', ad: 'Profil', ikon: User }].map((s) => {
@@ -992,7 +994,6 @@ Kullanıcı girdisi: "${soruMetni}"
         </div>
       </div>
 
-      {/* ==================== PORSİYON DÜZENLEME MODALI ==================== */}
       {porsiyonModal && (() => {
         const servings = besinServingsGetir(porsiyonModal);
         const baz = { kcal: Number(aktif100Form.kcal) || 0, p: Number(aktif100Form.p) || 0, k: Number(aktif100Form.k) || 0, y: Number(aktif100Form.y) || 0 };
@@ -1119,7 +1120,6 @@ Kullanıcı girdisi: "${soruMetni}"
         );
       })()}
 
-      {/* ==================== ÖĞÜN / APERATİF / ANTRENMAN MODALI ==================== */}
       {modalTur && (
         <div className="fixed inset-0 bg-black/85 flex items-end sm:items-center justify-center z-50 p-3">
           <form onSubmit={kayitKaydet} className="bg-zinc-900 border border-zinc-800 w-full max-w-md rounded-3xl p-5 space-y-3 max-h-[92vh] overflow-y-auto">
@@ -1147,7 +1147,7 @@ Kullanıcı girdisi: "${soruMetni}"
 
                 <div>
                   <span className="text-[10px] text-zinc-400 block mb-1">Antrenman Türü</span>
-                  <select value={seciliSpor.id} onChange={(e) => { setSeciliSpor(AKTIVITE_KATSAYILARI.find((s) => s.id === e.target.value)); setManuelSporKcal(''); }} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white">
+                  <select value={seciliSpor.id} onChange={(e) => { setSeciliSpor(AKTIVITE_KATSAYILARI.find((s) => s.id === e.target.value) || seciliSpor); setManuelSporKcal(''); }} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white">
                     {AKTIVITE_KATSAYILARI.map((s) => <option key={s.id} value={s.id}>{s.ad}</option>)}
                   </select>
                 </div>
@@ -1206,7 +1206,6 @@ Kullanıcı girdisi: "${soruMetni}"
                 )}
                 {aiHata && <p className="text-[11px] text-rose-400">{aiHata}</p>}
 
-                {/* AKILLI DOĞRULAMA KARTLARI */}
                 {onayAdaylari.map((aday) => {
                   const servings = besinServingsGetir(aday.besin);
                   const pismisHesap = dogrulanmisBesinHesapla(aday.besin, aday.servingId, aday.miktar, 'cooked');
@@ -1318,7 +1317,6 @@ Kullanıcı girdisi: "${soruMetni}"
                   );
                 })}
 
-                {/* EKLENEN ÖĞÜN KALEMLERİ */}
                 {ogunKalemleri.map((k) => (
                   <div key={k.id} onClick={() => setHedefKalemId(k.id)} className={`p-2.5 rounded-2xl bg-zinc-950 border ${hedefKalemId === k.id ? 'border-lime-500/50' : 'border-zinc-800'} space-y-1.5`}>
                     <div className="flex items-center justify-between gap-2">
@@ -1342,7 +1340,6 @@ Kullanıcı girdisi: "${soruMetni}"
                   </div>
                 ))}
 
-                {/* KOMPAKT PİŞİRME / SOS YAĞI BUTONU & AÇILIR PANELİ */}
                 <div>
                   <button
                     type="button"
