@@ -25,6 +25,42 @@ function ProfilSekmesi({ bugunStr, profil, setProfil, guncelHedefler, hesaplaBmr
   const [aiHedefNotu, setAiHedefNotu] = useState('');
   const bmr = hesaplaBmr(profil);
 
+  const makroGuncelle = (alan, hamDeger) => {
+    const val = Math.max(0, Number(hamDeger) || 0);
+    setProfil((p) => {
+      const mevcutP = p.manuelHedefAktif && p.hedefP !== '' ? Number(p.hedefP) : guncelHedefler.hedefP;
+      const mevcutK = p.manuelHedefAktif && p.hedefK !== '' ? Number(p.hedefK) : guncelHedefler.hedefK;
+      const mevcutY = p.manuelHedefAktif && p.hedefY !== '' ? Number(p.hedefY) : guncelHedefler.hedefY;
+      const mevcutKcal = p.manuelHedefAktif && p.hedefKcal !== '' ? Number(p.hedefKcal) : guncelHedefler.hedefKcal;
+
+      if (alan === 'hedefKcal') {
+        const kalanKcal = Math.max(0, val - (mevcutP * 4 + mevcutY * 9));
+        return {
+          ...p,
+          manuelHedefAktif: true,
+          hedefKcal: val,
+          hedefP: mevcutP,
+          hedefY: mevcutY,
+          hedefK: Math.round(kalanKcal / 4),
+        };
+      }
+
+      const yeniP = alan === 'hedefP' ? val : mevcutP;
+      const yeniK = alan === 'hedefK' ? val : mevcutK;
+      const yeniY = alan === 'hedefY' ? val : mevcutY;
+      const hesaplananKcal = Math.round(yeniP * 4 + yeniK * 4 + yeniY * 9);
+
+      return {
+        ...p,
+        manuelHedefAktif: true,
+        hedefP: yeniP,
+        hedefK: yeniK,
+        hedefY: yeniY,
+        hedefKcal: hesaplananKcal > 0 ? hesaplananKcal : mevcutKcal,
+      };
+    });
+  };
+
   const aiIleHedefHesapla = async () => {
     setAiHedefYukleniyor(true); setAiHedefNotu('');
     try {
@@ -32,15 +68,19 @@ function ProfilSekmesi({ bugunStr, profil, setProfil, guncelHedefler, hesaplaBmr
 Cinsiyet: ${profil.cinsiyet === 'kadin' ? 'Kadın' : 'Erkek'}, Yaş: ${profil.yas || 26}, Boy: ${profil.boy || 175} cm, Mevcut Kilo: ${profil.kilo || 75} kg, Hedef Kilo: ${profil.hedefKilo || profil.kilo || 75} kg, Aktivite: ${profil.aktiviteSeviyesi}, Hedef: ${profil.kiloHedefTipi}, Diyet Tipi: ${profil.diyetTipi}.
 Bu kişi için günlük ideal kalori, protein, karbonhidrat, yağ ve su hedefini hesapla. Sadece JSON döndür:
 {"hedefKcal":2200,"hedefP":150,"hedefK":210,"hedefY":65,"suHedefMl":2800,"aciklama":"Kısa 2 cümlelik gerekçe"}`;
-      const yanit = await geminiMetinSor(prompt, profil.apiKey);
+      const yanit = await geminiMetinSor(prompt, profil.apiKey || kaliciApiKeyOku());
       const o = guvenliJsonCoz(yanit, 'object');
+      const yeniP = Number(o.hedefP) || guncelHedefler.hedefP;
+      const yeniK = Number(o.hedefK) || guncelHedefler.hedefK;
+      const yeniY = Number(o.hedefY) || guncelHedefler.hedefY;
+      const yeniKcal = Number(o.hedefKcal) || Math.round(yeniP * 4 + yeniK * 4 + yeniY * 9);
       setProfil((p) => ({
         ...p,
         manuelHedefAktif: true,
-        hedefKcal: Number(o.hedefKcal) || guncelHedefler.hedefKcal,
-        hedefP: Number(o.hedefP) || guncelHedefler.hedefP,
-        hedefK: Number(o.hedefK) || guncelHedefler.hedefK,
-        hedefY: Number(o.hedefY) || guncelHedefler.hedefY,
+        hedefKcal: yeniKcal,
+        hedefP: yeniP,
+        hedefK: yeniK,
+        hedefY: yeniY,
         suHedefMl: Number(o.suHedefMl) || p.suHedefMl || 2500,
       }));
       setAiHedefNotu(o.aciklama || 'AI hedeflerin güncellendi.');
@@ -111,7 +151,6 @@ Bu kişi için günlük ideal kalori, protein, karbonhidrat, yağ ve su hedefini
           </div>
         </div>
 
-        {/* AI ile Hedef Kalori & Makro Hesapla */}
         <button type="button" disabled={aiHedefYukleniyor} onClick={aiIleHedefHesapla} className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/15">
           <Sparkles size={15} /> {aiHedefYukleniyor ? 'AI Hedeflerini Hesaplıyor...' : 'AI ile Günlük Kcal & Makro Hedefimi Hesapla'}
         </button>
@@ -127,11 +166,14 @@ Bu kişi için günlük ideal kalori, protein, karbonhidrat, yağ ve su hedefini
           <input type="checkbox" checked={Boolean(profil.manuelHedefAktif)} onChange={(e) => setProfil((p) => ({ ...p, manuelHedefAktif: e.target.checked }))} />
         </div>
 
-        <div className="grid grid-cols-4 gap-1.5">
-          <div><span className="text-[10px] text-zinc-500 block">Kcal</span><input type="number" value={profil.manuelHedefAktif ? profil.hedefKcal : guncelHedefler.hedefKcal} onChange={(e) => setProfil((p) => ({ ...p, manuelHedefAktif: true, hedefKcal: e.target.value }))} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-emerald-400 font-bold" /></div>
-          <div><span className="text-[10px] text-zinc-500 block">P (g)</span><input type="number" value={profil.manuelHedefAktif ? profil.hedefP : guncelHedefler.hedefP} onChange={(e) => setProfil((p) => ({ ...p, manuelHedefAktif: true, hedefP: e.target.value }))} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-sky-400 font-bold" /></div>
-          <div><span className="text-[10px] text-zinc-500 block">K (g)</span><input type="number" value={profil.manuelHedefAktif ? profil.hedefK : guncelHedefler.hedefK} onChange={(e) => setProfil((p) => ({ ...p, manuelHedefAktif: true, hedefK: e.target.value }))} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-amber-400 font-bold" /></div>
-          <div><span className="text-[10px] text-zinc-500 block">Y (g)</span><input type="number" value={profil.manuelHedefAktif ? profil.hedefY : guncelHedefler.hedefY} onChange={(e) => setProfil((p) => ({ ...p, manuelHedefAktif: true, hedefY: e.target.value }))} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-purple-400 font-bold" /></div>
+        <div className="space-y-1">
+          <div className="grid grid-cols-4 gap-1.5">
+            <div><span className="text-[10px] text-zinc-500 block">Kcal</span><input type="number" value={profil.manuelHedefAktif ? profil.hedefKcal : guncelHedefler.hedefKcal} onChange={(e) => makroGuncelle('hedefKcal', e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-emerald-400 font-bold" /></div>
+            <div><span className="text-[10px] text-zinc-500 block">P (g)</span><input type="number" value={profil.manuelHedefAktif ? profil.hedefP : guncelHedefler.hedefP} onChange={(e) => makroGuncelle('hedefP', e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-sky-400 font-bold" /></div>
+            <div><span className="text-[10px] text-zinc-500 block">K (g)</span><input type="number" value={profil.manuelHedefAktif ? profil.hedefK : guncelHedefler.hedefK} onChange={(e) => makroGuncelle('hedefK', e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-amber-400 font-bold" /></div>
+            <div><span className="text-[10px] text-zinc-500 block">Y (g)</span><input type="number" value={profil.manuelHedefAktif ? profil.hedefY : guncelHedefler.hedefY} onChange={(e) => makroGuncelle('hedefY', e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-purple-400 font-bold" /></div>
+          </div>
+          <p className="text-[10px] text-zinc-500">Makrolar (P×4 + K×4 + Y×9) değiştikçe günlük Kcal otomatik senkronlanır.</p>
         </div>
 
         <div><span className="text-[10px] text-zinc-500 block">Günlük Sıvı / Su Hedefi (ml)</span><input type="number" value={profil.suHedefMl} onChange={(e) => setProfil((p) => ({ ...p, suHedefMl: e.target.value }))} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-sky-400 font-bold" /></div>
@@ -209,11 +251,12 @@ export default function App() {
   const [karisimMl, setKarisimMl] = useState('200');
   const [aktif100Form, setAktif100Form] = useState({ kcal: '0', p: '0', k: '0', y: '0' });
 
-  // Pişirme Yağı (Seçili yemeğin içine otomatik eklenir)
+  // Kompakt Pişirme Yağı (İsteğe bağlı açılır)
+  const [yagPanelAcik, setYagPanelAcik] = useState(false);
   const [seciliYagId, setSeciliYagId] = useState('zeytinyagi');
   const [hedefKalemId, setHedefKalemId] = useState(null);
 
-  // Eski Antrenman Bölümü State'leri
+  // Antrenman Bölümü State'leri
   const [seciliSpor, setSeciliSpor] = useState(AKTIVITE_KATSAYILARI[0]);
   const [sureDk, setSureDk] = useState('45');
   const [sporYogunluk, setSporYogunluk] = useState('orta');
@@ -221,14 +264,31 @@ export default function App() {
   const [sporAiNotu, setSporAiNotu] = useState('');
   const [sporAiYukleniyor, setSporAiYukleniyor] = useState(false);
 
-  // Eski Sıvı Bölümü State'leri
+  // Sıvı & Sabitler State'leri
   const [sabitArama, setSabitArama] = useState('');
+  const [sabitAiYukleniyor, setSabitAiYukleniyor] = useState(false);
   const [suInput, setSuInput] = useState('');
   const [suBirim, setSuBirim] = useState('ml');
   const [icecekNotu, setIcecekNotu] = useState('');
   const [icecekYukleniyor, setIcecekYukleniyor] = useState(false);
   const [manuelIcecekAcik, setManuelIcecekAcik] = useState(false);
   const [manuelIcecek, setManuelIcecek] = useState({ ad: '', ml: '200', kcal: '0', kafeinMg: '0' });
+
+  // Tüm sıvı listesi (veri.js içinde laktozsuz yoksa bile burada garanti olsun)
+  const tumKarisimSivilari = React.useMemo(() => {
+    const baz = Array.isArray(KARISIM_SIVILARI) ? [...KARISIM_SIVILARI] : [];
+    const ekstra = [
+      { id: 'su', ad: 'Su', kcal100: 0, p100: 0, k100: 0, y100: 0, suKatsayi: 1 },
+      { id: 'sut_yarim', ad: 'Yarım Yağlı Süt', kcal100: 47, p100: 3.3, k100: 4.8, y100: 1.5, suKatsayi: 0.87 },
+      { id: 'sut_laktozsuz', ad: 'Laktozsuz Süt', kcal100: 48, p100: 3.3, k100: 4.8, y100: 1.5, suKatsayi: 0.87 },
+      { id: 'sut_tam', ad: 'Tam Yağlı Süt', kcal100: 62, p100: 3.2, k100: 4.7, y100: 3.3, suKatsayi: 0.87 },
+      { id: 'sut_yagsiz', ad: 'Yağsız Süt', kcal100: 35, p100: 3.4, k100: 5.0, y100: 0.1, suKatsayi: 0.88 },
+    ];
+    ekstra.forEach((e) => {
+      if (!baz.some((b) => b.id === e.id || b.ad?.toLowerCase() === e.ad.toLowerCase())) baz.push(e);
+    });
+    return baz;
+  }, []);
 
   useEffect(() => {
     try {
@@ -295,7 +355,7 @@ export default function App() {
     baslat();
   };
 
-  // Günlük Hesaplar & Sıvı Ayrımı (Saf Su vs İçeceklerden Gelen Sıvı)
+  // Günlük Hesaplar & Sıvı Ayrımı
   const gunlukListe = tumKayitlar[seciliTarih] || [];
   const ogunIciSivilar = gunlukListe
     .filter((i) => i.tur !== 'icecek' && i.tur !== 'aktivite')
@@ -342,7 +402,41 @@ export default function App() {
     return `${g} ${AY_ISIMLERI[(m || 1) - 1]}`;
   };
 
-  // 1. Önce Yerel Veritabanı (AI Kota Harcamaz), 2. Yoksa AI Akıllı Ayrıştırma
+  // Ortak AI Besin Çözümleyici (Öğün Ekle + Sabitler Sekmesi Ortak Kullanır)
+  const aiBesinBilgisiGetir = async (soruMetni) => {
+    const prompt = `Sen Türk mutfağına ve Türkiye paketli ürünlerine hakim uzman bir diyetisyensin.
+Kullanıcı girdisi: "${soruMetni}"
+ÇOK ÖNEMLİ KURALLAR:
+1) Her besinin "servings" dizisine SADECE o besine gerçek hayatta yakışan ölçüleri koy!
+- Sarma, dolma, köfte, börek, simit, ekmek, kuruyemiş, meyve gibi parça/adet ürünlerine ASLA "yemek_kasigi" koyma!
+- Tek bir adedin gerçek gramajını yaz (örn: 1 adet yaprak sarma = 28g, 1 adet ızgara köfte = 30g, 1 adet sigara böreği = 25g, 1 adet badem = 1.2g, 1 adet ceviz = 5g, 1 dilim ekmek = 35g).
+- Hazır kase puding / yoğurt paketleri 100g-150g civarıdır; asla gereksiz yere 230g koyma!
+2) "durumSor": Yoğurt, peynir, ekmek, zeytinyağlı sarma, hazır yemek, çorba, meyve, kuruyemiş, puding gibi ürünlerde KESİNLİKLE false yap. Sadece çiğ ve pişmiş ağırlığı/kalorisi değişen ham malzemelerde (makarna, pirinç, bulgur, yulaf, chia, çiğ/pişmiş et-tavuk, bakliyat) true yap.
+3) Sadece JSON dizi döndür:
+[{"ad":"Ürün Adı","kategori":"sarma_dolma_borek|ev_yemegi|corba|tahil_bakliyat|tohum_yag|et_tavuk_balik|kofte_parca_et|sut_kahvalti|adet_dilim_urun|meyve_sebze|kuruyemis|icecek_sivi|sporcu_takviyesi","varsayilanDurum":"cooked","durumSor":false,"karisimSor":false,"pismisEtiket":"Pişmiş","cigEtiket":"Pişmemiş / Çiğ","miktar":1,"raw100":{"kcal":145,"p":2.4,"k":21.5,"y":5.4},"cooked100":{"kcal":145,"p":2.4,"k":21.5,"y":5.4},"servings":[{"id":"adet","etiket":"Adet","unit":"adet","grams":28,"rawGrams":28,"varsayilan":5},{"id":"tabak_kase","etiket":"Tabak","unit":"tabak","grams":200,"rawGrams":200,"varsayilan":1},{"id":"gram","etiket":"Gram","unit":"g","grams":1,"rawGrams":1,"varsayilan":100}]}]`;
+
+    const yanit = await geminiMetinSor(prompt, profil.apiKey || kaliciApiKeyOku());
+    const dizi = guvenliJsonCoz(yanit, 'array');
+    return dizi.map((o, idx) => {
+      const besinObj = {
+        id: 'ai-smart-' + Date.now() + '-' + idx,
+        ad: o.ad || soruMetni || 'Besin',
+        kategori: o.kategori || 'ev_yemegi',
+        varsayilanDurum: o.varsayilanDurum === 'raw' ? 'raw' : 'cooked',
+        durumSor: Boolean(o.durumSor),
+        karisimSor: Boolean(o.karisimSor),
+        pismisEtiket: o.pismisEtiket || 'Pişmiş',
+        cigEtiket: o.cigEtiket || 'Pişmemiş / Çiğ',
+        raw100: o.raw100 || o.cooked100 || { kcal: 100, p: 5, k: 15, y: 2 },
+        cooked100: o.cooked100 || o.raw100 || { kcal: 100, p: 5, k: 15, y: 2 },
+        servings: besinServingsGetir(o),
+      };
+      setAiOnbellek(onbellegeBesinKaydet(besinObj));
+      return { besin: besinObj, miktar: Number(o.miktar) || besinObj.servings[0]?.varsayilan || 1 };
+    });
+  };
+
+  // 1. Önce Yerel Veritabanı, 2. Yoksa AI Akıllı Ayrıştırma
   const akilliYemekAnalizEt = async (metin) => {
     const temiz = String(metin || '').trim();
     if (!temiz) return;
@@ -352,7 +446,7 @@ export default function App() {
 
     for (const parca of parcalar) {
       const ayr = metinAyristir(parca);
-      const esles = katalogdaBesinBul(ayr.temizAd, [...sabitUrunler, ...aiOnbellek])[0];
+      const esles = katalogdaBesinBul(ayr.temizAd, [...BESIN_VERITABANI, ...sabitUrunler, ...aiOnbellek])[0];
       if (esles) {
         const srv = besinServingsGetir(esles);
         const secSrvId = ayr.servingId && srv.some((s) => s.id === ayr.servingId) ? ayr.servingId : srv[0].id;
@@ -376,40 +470,15 @@ export default function App() {
     if (aiSorulacaklar.length > 0) {
       setAiYukleniyor(true); setAiHata('');
       try {
-        const prompt = `Sen Türk mutfağına ve Türkiye paketli ürünlerine hakim uzman bir diyetisyensin.
-Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
-ÇOK ÖNEMLİ KURALLAR:
-1) Her besinin "servings" dizisine SADECE o besine gerçek hayatta yakışan ölçüleri koy!
-   - Sarma, dolma, köfte, börek, simit, ekmek, kuruyemiş, meyve gibi parça/adet ürünlerine ASLA "yemek_kasigi" koyma!
-   - Tek bir adedin gerçek gramajını yaz (örn: 1 adet yaprak sarma = 28g, 1 adet ızgara köfte = 30g, 1 adet sigara böreği = 25g, 1 adet badem = 1.2g, 1 adet ceviz = 5g, 1 dilim ekmek = 35g). Asla her şeye 100g adet yazma!
-2) "durumSor": Yoğurt, peynir, ekmek, zeytinyağlı sarma, hazır yemek, çorba, meyve, kuruyemiş gibi ürünlerde KESİNLİKLE false yap. Sadece çiğ ve pişmiş ağırlığı/kalorisi değişen ham malzemelerde (makarna, pirinç, bulgur, yulaf, chia, çiğ/pişmiş et-tavuk, bakliyat) true yap.
-3) Sadece JSON dizi döndür:
-[{"ad":"Ürün Adı","kategori":"sarma_dolma_borek|ev_yemegi|corba|tahil_bakliyat|tohum_yag|et_tavuk_balik|kofte_parca_et|sut_kahvalti|adet_dilim_urun|meyve_sebze|kuruyemis|icecek_sivi|sporcu_takviyesi","varsayilanDurum":"cooked","durumSor":false,"pismisEtiket":"Pişmiş","cigEtiket":"Pişmemiş / Çiğ","miktar":1,"raw100":{"kcal":145,"p":2.4,"k":21.5,"y":5.4},"cooked100":{"kcal":145,"p":2.4,"k":21.5,"y":5.4},"servings":[{"id":"adet","etiket":"Adet","unit":"adet","grams":28,"rawGrams":28,"varsayilan":5},{"id":"tabak_kase","etiket":"Tabak","unit":"tabak","grams":220,"rawGrams":220,"varsayilan":1},{"id":"gram","etiket":"Gram","unit":"g","grams":1,"rawGrams":1,"varsayilan":150}]}]`;
-
-        const yanit = await geminiMetinSor(prompt, profil.apiKey);
-        const dizi = guvenliJsonCoz(yanit, 'array');
-
-        dizi.forEach((o, idx) => {
-          const besinObj = {
-            id: 'ai-smart-' + Date.now() + '-' + idx,
-            ad: o.ad || aiSorulacaklar[idx] || 'Besin',
-            kategori: o.kategori || 'ev_yemegi',
-            varsayilanDurum: o.varsayilanDurum === 'raw' ? 'raw' : 'cooked',
-            durumSor: Boolean(o.durumSor),
-            pismisEtiket: o.pismisEtiket || 'Pişmiş',
-            cigEtiket: o.cigEtiket || 'Pişmemiş / Çiğ',
-            raw100: o.raw100 || o.cooked100 || { kcal: 100, p: 5, k: 15, y: 2 },
-            cooked100: o.cooked100 || o.raw100 || { kcal: 100, p: 5, k: 15, y: 2 },
-            servings: besinServingsGetir(o),
-          };
-          setAiOnbellek(onbellegeBesinKaydet(besinObj));
-          const ilkSrv = besinObj.servings[0];
+        const aiSonuclar = await aiBesinBilgisiGetir(aiSorulacaklar.join(' | '));
+        aiSonuclar.forEach(({ besin, miktar }, idx) => {
+          const ilkSrv = besin.servings[0];
           hazirAdaylar.push({
             uid: 'ai-aday-' + Date.now() + '-' + idx,
-            besin: besinObj,
+            besin,
             servingId: ilkSrv.id,
-            miktar: Number(o.miktar) || ilkSrv.varsayilan || 1,
-            durum: besinObj.varsayilanDurum,
+            miktar: miktar || ilkSrv.varsayilan || 1,
+            durum: besin.varsayilanDurum,
             karisimId: 'none',
             karisimMl: 200,
           });
@@ -430,7 +499,7 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
 
   const adaySepeteEkle = (aday) => {
     const h = dogrulanmisBesinHesapla(aday.besin, aday.servingId, aday.miktar, aday.durum);
-    const sivi = KARISIM_SIVILARI.find((s) => s.id === aday.karisimId);
+    const sivi = tumKarisimSivilari.find((s) => s.id === aday.karisimId && s.id !== 'none');
     const siviMl = sivi ? Math.max(0, Number(aday.karisimMl) || 0) : 0;
     const ekSivi = sivi && siviMl > 0
       ? { id: sivi.id, ad: sivi.ad, ml: siviMl, kcal: Math.round((sivi.kcal100 * siviMl) / 100), suKatsayi: sivi.suKatsayi }
@@ -466,7 +535,7 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
     setOnayAdaylari((p) => p.filter((x) => x.uid !== aday.uid));
   };
 
-  // Pişirme yağı seçilen yemeğin İÇİNE otomatik eklenir (ayrı kalem açmaz)
+  // Pişirme yağı seçilen yemeğin İÇİNE otomatik eklenir
   const yemeginIcineYagEkle = (olcu) => {
     if (!ogunKalemleri.length) {
       alert('Önce yukarıdan yemeği ekle, seçtiğin pişirme yağı otomatik o yemeğin içine eklenecek.');
@@ -511,7 +580,7 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
     setAiYukleniyor(true); setAiHata('');
     try {
       const [meta, base64] = dataUrl.split(',');
-      const res = await fetch(`[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){GEMINI_MODEL}:generateContent?key=${profil.apiKey || kaliciApiKeyOku()}`, {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${profil.apiKey || kaliciApiKeyOku()}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [
           { text: 'Fotoğraftaki besinleri JSON dizi döndür: [{"ad":"Ürün","tahminiGram":150,"kcal100":120,"p100":10,"k100":15,"y100":4}]' },
@@ -539,13 +608,14 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
     const secObj = servings.find((s) => s.id === secId) || servings[0];
     const st = override.state || besin.varsayilanDurum || 'cooked';
     const baz = durum100Getir(besin, st);
-    setPorsiyonModal({ ...besin, hedefMod, duzenleId });
+    setPorsiyonModal({ ...besin, hedefMod, duzenleId, kaynakAdayUid: override.kaynakAdayUid || null });
     setAdInput(besin.ad || '');
     setStateInput(st);
     setSeciliServingId(secId);
     setMiktarInput(String(override.miktar ?? secObj.varsayilan ?? 1));
     setBirimGramInput(String(st === 'raw' ? (secObj.rawGrams ?? secObj.grams) : secObj.grams));
-    setKarisimId('none'); setKarisimMl('200');
+    setKarisimId(override.karisimId || 'none');
+    setKarisimMl(String(override.karisimMl || 200));
     setAktif100Form({ kcal: String(baz.kcal || 0), p: String(baz.p || 0), k: String(baz.k || 0), y: String(baz.y || 0) });
   };
 
@@ -571,12 +641,12 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
       const item = { id: duzenlenenId || Date.now(), tur: modalTur === 'aperatif' ? 'aperatif' : 'yemek', baslik: ogunBaslik.trim() || ogunKalemleri.map((k) => k.temelAd).join(', '), kalemListesi: ogunKalemleri, kcal: sepetKcal, p: sepetP, k: sepetK, y: sepetY };
       setTumKayitlar((p) => ({ ...p, [seciliTarih]: duzenlenenId ? (p[seciliTarih] || []).map((x) => (x.id === duzenlenenId ? item : x)) : [item, ...(p[seciliTarih] || [])] }));
     }
-    setDuzenlenenId(null); setModalTur(null); setOgunKalemleri([]); setOnayAdaylari([]);
+    setDuzenlenenId(null); setModalTur(null); setOgunKalemleri([]); setOnayAdaylari([]); setYagPanelAcik(false);
   };
 
   const sabitUrunlerListe = sabitUrunler.filter((s) => !s.hazirOgunMu);
   const hazirOgunlerListe = sabitUrunler.filter((s) => s.hazirOgunMu);
-  const oneriler = aiNotu.trim().length >= 2 ? katalogdaBesinBul(metinAyristir(aiNotu).temizAd, [...sabitUrunler, ...aiOnbellek]).slice(0, 6) : [];
+  const oneriler = aiNotu.trim().length >= 2 ? katalogdaBesinBul(metinAyristir(aiNotu).temizAd, [...BESIN_VERITABANI, ...sabitUrunler, ...aiOnbellek]).slice(0, 6) : [];
 
   const kcalYuzde = guncelHedefler.hedefKcal > 0 ? Math.min(100, Math.round((alinanKcal / guncelHedefler.hedefKcal) * 100)) : 0;
   const kalanKcal = guncelHedefler.hedefKcal - alinanKcal;
@@ -652,10 +722,10 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            <button onClick={() => { setDuzenlenenId(null); setModalTur('ogun'); setOgunBaslik(''); setOgunKalemleri([]); setOnayAdaylari([]); setAiHata(''); }} className="flex flex-col items-center justify-center gap-1 bg-emerald-500 text-zinc-950 font-black py-3 rounded-2xl shadow-lg shadow-emerald-500/15">
+            <button onClick={() => { setDuzenlenenId(null); setModalTur('ogun'); setOgunBaslik(''); setOgunKalemleri([]); setOnayAdaylari([]); setAiHata(''); setYagPanelAcik(false); }} className="flex flex-col items-center justify-center gap-1 bg-emerald-500 text-zinc-950 font-black py-3 rounded-2xl shadow-lg shadow-emerald-500/15">
               <Utensils size={18} /><span className="text-xs">Öğün Ekle</span>
             </button>
-            <button onClick={() => { setDuzenlenenId(null); setModalTur('aperatif'); setOgunBaslik('Aperatif'); setOgunKalemleri([]); setOnayAdaylari([]); setAiHata(''); }} className="flex flex-col items-center justify-center gap-1 bg-purple-500/15 border border-purple-500/40 text-purple-300 font-bold py-3 rounded-2xl">
+            <button onClick={() => { setDuzenlenenId(null); setModalTur('aperatif'); setOgunBaslik('Aperatif'); setOgunKalemleri([]); setOnayAdaylari([]); setAiHata(''); setYagPanelAcik(false); }} className="flex flex-col items-center justify-center gap-1 bg-purple-500/15 border border-purple-500/40 text-purple-300 font-bold py-3 rounded-2xl">
               <Cookie size={18} /><span className="text-xs">Aperatif</span>
             </button>
             <button onClick={() => { setDuzenlenenId(null); setModalTur('aktivite'); setManuelSporKcal(''); setSporAiNotu(''); }} className="flex flex-col items-center justify-center gap-1 bg-zinc-900 border border-orange-500/40 text-orange-400 font-bold py-3 rounded-2xl">
@@ -709,7 +779,7 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                   <div className="flex items-center gap-1 shrink-0">
                     <span className={`font-black text-sm ${item.tur === 'aktivite' ? 'text-orange-400' : 'text-emerald-400'}`}>{item.tur === 'aktivite' ? `-${item.kcal}` : `+${item.kcal}`} kcal</span>
                     {item.kalemListesi && (
-                      <button onClick={() => { setDuzenlenenId(item.id); setModalTur(item.tur === 'aperatif' ? 'aperatif' : 'ogun'); setOgunBaslik(item.baslik); setOgunKalemleri(item.kalemListesi); setOnayAdaylari([]); }} className="p-1.5 rounded-lg bg-zinc-950 text-zinc-400 hover:text-white"><Pencil size={13} /></button>
+                      <button onClick={() => { setDuzenlenenId(item.id); setModalTur(item.tur === 'aperatif' ? 'aperatif' : 'ogun'); setOgunBaslik(item.baslik); setOgunKalemleri(item.kalemListesi); setOnayAdaylari([]); setYagPanelAcik(false); }} className="p-1.5 rounded-lg bg-zinc-950 text-zinc-400 hover:text-white"><Pencil size={13} /></button>
                     )}
                     <button onClick={() => setTumKayitlar((p) => ({ ...p, [seciliTarih]: p[seciliTarih].filter((x) => x.id !== item.id) }))} className="p-1.5 text-zinc-600 hover:text-rose-400"><Trash2 size={14} /></button>
                   </div>
@@ -733,7 +803,7 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
         </div>
       )}
 
-      {/* ==================== ESKİ SIVI SEKMESİ (SAF SU + İÇECEK AYRIMI + AI) ==================== */}
+      {/* ==================== SIVI SEKMESİ ==================== */}
       {aktifSekme === 'sivi' && (
         <div className="px-4 pt-3 space-y-4">
           <div className="flex items-center justify-between">
@@ -741,7 +811,6 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
             <span className="text-xs font-extrabold bg-amber-500/15 border border-amber-500/30 text-amber-300 px-3 py-1 rounded-full">☕ {kafeinToplam} mg Kafein</span>
           </div>
 
-          {/* Saf Su + İçeceklerden Gelen Sıvı Ayrı Gösterim */}
           <div className="bg-zinc-900 border border-sky-500/30 rounded-3xl p-4 space-y-3">
             <div className="flex justify-between items-baseline">
               <span className="text-xs font-extrabold text-sky-400">Toplam Sıvı Alımı</span>
@@ -770,7 +839,6 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
             </div>
           </div>
 
-          {/* Hızlı Hazır İçecekler */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-3.5 space-y-2">
             <span className="text-xs font-extrabold text-zinc-300 flex items-center gap-1.5"><Coffee size={14} className="text-amber-400" /> Hızlı İçecek Ekle</span>
             <div className="flex flex-wrap gap-1.5">
@@ -782,7 +850,6 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
             </div>
           </div>
 
-          {/* AI İçecek Analizi + Manuel İçecek */}
           <div className="bg-zinc-900 border border-emerald-500/30 rounded-3xl p-4 space-y-2.5">
             <div className="flex justify-between items-center">
               <span className="text-xs font-extrabold text-emerald-400 flex items-center gap-1"><Sparkles size={14} /> AI ile İçecek Bul</span>
@@ -795,7 +862,7 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                 if (!icecekNotu.trim()) return;
                 setIcecekYukleniyor(true);
                 try {
-                  const y = await geminiMetinSor(`"${icecekNotu}" içeceğinin değerlerini JSON döndür: {"ad":"İçecek","ml":250,"kcal":60,"p":3,"k":5,"y":2,"kafeinMg":75,"suKatsayi":0.9}`, profil.apiKey);
+                  const y = await geminiMetinSor(`"${icecekNotu}" içeceğinin değerlerini JSON döndür: {"ad":"İçecek","ml":250,"kcal":60,"p":3,"k":5,"y":2,"kafeinMg":75,"suKatsayi":0.9}`, profil.apiKey || kaliciApiKeyOku());
                   const o = guvenliJsonCoz(y, 'object');
                   const ml = Number(o.ml) || 200;
                   setTumKayitlar((p) => ({ ...p, [seciliTarih]: [{ id: Date.now(), tur: 'icecek', ml, suKatsayi: Number(o.suKatsayi) || 0.9, baslik: `${o.ad || icecekNotu} (${ml}ml)`, kcal: Number(o.kcal) || 0, kafeinMg: Number(o.kafeinMg) || 0, p: Number(o.p) || 0, k: Number(o.k) || 0, y: Number(o.y) || 0 }, ...(p[seciliTarih] || [])] }));
@@ -836,17 +903,49 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
         </div>
       )}
 
-      {/* ==================== SABİTLER SEKMESİ (AYRI SABİT ÜRÜNLER & HAZIR ÖĞÜNLER) ==================== */}
+      {/* ==================== SABİTLER SEKMESİ (KATALOG + AI ENTEGRE) ==================== */}
       {aktifSekme === 'sabitler' && (
         <div className="px-4 pt-3 space-y-4">
           <h1 className="text-xl font-extrabold text-white flex items-center gap-2"><PlusCircle className="text-amber-400" /> Sabit Ürünler & Hazır Öğünler</h1>
-          <div className="flex gap-1.5 bg-zinc-900 border border-zinc-800 rounded-3xl p-3">
-            <input type="text" placeholder="Yeni sabit ürün adı..." value={sabitArama} onChange={(e) => setSabitArama(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
-            <button type="button" onClick={() => {
-              const esles = katalogdaBesinBul(sabitArama, aiOnbellek)[0];
-              modalAc(esles || { ad: sabitArama.trim() || 'Yeni Sabit Ürün', kategori: 'ev_yemegi', varsayilanDurum: 'cooked', durumSor: false, cooked100: { kcal: 0, p: 0, k: 0, y: 0 }, raw100: { kcal: 0, p: 0, k: 0, y: 0 } }, 'sabit_yeni');
-              setSabitArama('');
-            }} className="px-3 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-extrabold">Ekle</button>
+          <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-3 space-y-2">
+            <div className="flex gap-1.5">
+              <input type="text" placeholder="Ürün adı yaz (Örn: HIQ Protein Puding, Yulaf...)" value={sabitArama} onChange={(e) => setSabitArama(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white" />
+              <button type="button" disabled={sabitAiYukleniyor} onClick={async () => {
+                const aranan = sabitArama.trim();
+                const esles = aranan ? katalogdaBesinBul(aranan, [...BESIN_VERITABANI, ...sabitUrunler, ...aiOnbellek])[0] : null;
+                if (esles) {
+                  modalAc(esles, 'sabit_yeni');
+                  setSabitArama('');
+                  return;
+                }
+                if (!aranan) {
+                  modalAc({ ad: 'Yeni Sabit Ürün', kategori: 'ev_yemegi', varsayilanDurum: 'cooked', durumSor: false, cooked100: { kcal: 0, p: 0, k: 0, y: 0 }, raw100: { kcal: 0, p: 0, k: 0, y: 0 } }, 'sabit_yeni');
+                  return;
+                }
+                setSabitAiYukleniyor(true);
+                try {
+                  const res = await aiBesinBilgisiGetir(aranan);
+                  if (res[0]?.besin) modalAc(res[0].besin, 'sabit_yeni', null, { miktar: res[0].miktar });
+                  else modalAc({ ad: aranan, kategori: 'ev_yemegi', varsayilanDurum: 'cooked', durumSor: false, cooked100: { kcal: 0, p: 0, k: 0, y: 0 }, raw100: { kcal: 0, p: 0, k: 0, y: 0 } }, 'sabit_yeni');
+                  setSabitArama('');
+                } catch (e) {
+                  alert(e.message);
+                  modalAc({ ad: aranan, kategori: 'ev_yemegi', varsayilanDurum: 'cooked', durumSor: false, cooked100: { kcal: 0, p: 0, k: 0, y: 0 }, raw100: { kcal: 0, p: 0, k: 0, y: 0 } }, 'sabit_yeni');
+                } finally {
+                  setSabitAiYukleniyor(false);
+                }
+              }} className="px-3 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-extrabold">{sabitAiYukleniyor ? 'AI...' : 'Ekle'}</button>
+            </div>
+            {sabitArama.trim().length >= 2 && (
+              <div className="space-y-1">
+                {katalogdaBesinBul(sabitArama, [...BESIN_VERITABANI, ...aiOnbellek]).slice(0, 4).map((b) => (
+                  <button key={b.id} type="button" onClick={() => { modalAc(b, 'sabit_yeni'); setSabitArama(''); }} className="w-full text-left bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs flex justify-between">
+                    <span>{yemekGorseliGetir(b.ad).emoji} {b.ad}</span>
+                    <span className="text-amber-400 font-bold">Sabite Ekle →</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="space-y-2">
             <h2 className="text-xs uppercase font-bold text-amber-400">Sabit Ürünler ({sabitUrunlerListe.length})</h2>
@@ -899,10 +998,12 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
         const baz = { kcal: Number(aktif100Form.kcal) || 0, p: Number(aktif100Form.p) || 0, k: Number(aktif100Form.k) || 0, y: Number(aktif100Form.y) || 0 };
         const aktifBesin = { ...porsiyonModal, ad: adInput, [stateInput === 'raw' ? 'raw100' : 'cooked100']: baz };
         const h = dogrulanmisBesinHesapla(aktifBesin, seciliServingId, miktarInput, stateInput, birimGramInput);
-        const sivi = KARISIM_SIVILARI.find((x) => x.id === karisimId);
-        const siviMl = Math.max(0, Number(karisimMl) || 0);
-        const topKcal = Math.round(h.kcal + (sivi ? (sivi.kcal100 * siviMl) / 100 : 0));
-        const topP = Math.round((h.p + (sivi ? (sivi.p100 * siviMl) / 100 : 0)) * 10) / 10;
+        const sivi = tumKarisimSivilari.find((x) => x.id === karisimId && x.id !== 'none');
+        const siviMl = sivi ? Math.max(0, Number(karisimMl) || 0) : 0;
+        const siviKcal = sivi ? Math.round((sivi.kcal100 * siviMl) / 100) : 0;
+        const siviP = sivi ? Math.round(((sivi.p100 * siviMl) / 100) * 10) / 10 : 0;
+        const topKcal = Math.round(h.kcal + siviKcal);
+        const topP = Math.round((h.p + siviP) * 10) / 10;
         const topK = Math.round((h.k + (sivi ? (sivi.k100 * siviMl) / 100 : 0)) * 10) / 10;
         const topY = Math.round((h.y + (sivi ? (sivi.y100 * siviMl) / 100 : 0)) * 10) / 10;
 
@@ -951,19 +1052,36 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                 <div><span className="text-[9px] text-zinc-500 block">Y</span><input type="number" value={aktif100Form.y} onChange={(e) => setAktif100Form((f) => ({ ...f, y: e.target.value }))} className="w-full bg-zinc-900 rounded px-1.5 py-1 text-[10px] text-purple-400" /></div>
               </div>
 
-              {porsiyonModal.karisimSor && (
-                <div className="bg-zinc-950 border border-sky-500/30 rounded-2xl p-2.5 space-y-1.5">
+              {(porsiyonModal.karisimSor || porsiyonModal.kategori === 'sporcu_takviyesi' || /protein|toz|whey|yulaf|kahve|shak/i.test(adInput)) && (
+                <div className="bg-zinc-950 border border-sky-500/30 rounded-2xl p-2.5 space-y-2">
                   <span className="text-[10px] text-sky-300 font-bold block">Süt / Su ile karıştırdın mı?</span>
-                  <div className="grid grid-cols-3 gap-1">
-                    <button type="button" onClick={() => setKarisimId('none')} className={`py-1 rounded-lg text-[10px] font-bold ${karisimId === 'none' ? 'bg-zinc-700 text-white' : 'bg-zinc-900 text-zinc-400'}`}>Sade</button>
-                    {KARISIM_SIVILARI.slice(0, 2).map((s) => <button key={s.id} type="button" onClick={() => setKarisimId(s.id)} className={`py-1 rounded-lg text-[10px] font-bold ${karisimId === s.id ? 'bg-sky-500 text-zinc-950' : 'bg-zinc-900 text-zinc-300'}`}>{s.ad}</button>)}
+                  <div className="flex flex-wrap gap-1">
+                    <button type="button" onClick={() => setKarisimId('none')} className={`px-2 py-1 rounded-lg text-[10px] font-bold ${karisimId === 'none' ? 'bg-zinc-700 text-white' : 'bg-zinc-900 text-zinc-400'}`}>Sade (0 kcal)</button>
+                    {tumKarisimSivilari.filter((x) => x.id !== 'none').map((s) => (
+                      <button key={s.id} type="button" onClick={() => setKarisimId(s.id)} className={`px-2 py-1 rounded-lg text-[10px] font-bold ${karisimId === s.id ? 'bg-sky-500 text-zinc-950' : 'bg-zinc-900 text-zinc-300'}`}>
+                        {s.ad} ({s.kcal100} kcal/100ml)
+                      </button>
+                    ))}
                   </div>
-                  {karisimId !== 'none' && <input type="number" value={karisimMl} onChange={(e) => setKarisimMl(e.target.value)} className="w-full bg-zinc-900 rounded-lg px-2.5 py-1.5 text-xs text-white" />}
+                  {karisimId !== 'none' && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <input type="number" min="0" step="10" value={karisimMl} onChange={(e) => setKarisimMl(e.target.value)} className="w-24 bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-bold text-white" />
+                        <span className="text-xs text-zinc-400">ml</span>
+                        {[100, 150, 200, 250, 300].map((m) => (
+                          <button key={m} type="button" onClick={() => setKarisimMl(String(m))} className={`px-1.5 py-1 rounded text-[10px] font-bold ${Number(karisimMl) === m ? 'bg-sky-500/30 text-sky-200 border border-sky-400' : 'bg-zinc-900 text-zinc-400'}`}>{m}</button>
+                        ))}
+                      </div>
+                      <p className="text-[11px] font-bold text-sky-300">
+                        Sıvı katkısı: +{siviKcal} kcal • +{siviP}g Protein
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
               <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3 text-center">
-                <span className="text-[10px] text-zinc-300 block">{h.toplamGram}g{porsiyonModal.durumSor ? ` • ${stateInput === 'raw' ? 'Pişmemiş / Çiğ' : 'Pişmiş'}` : ''}</span>
+                <span className="text-[10px] text-zinc-300 block">{h.toplamGram}g{porsiyonModal.durumSor ? ` • ${stateInput === 'raw' ? 'Pişmemiş / Çiğ' : 'Pişmiş'}` : ''}{sivi && siviMl > 0 ? ` + ${siviMl}ml ${sivi.ad} (+${siviKcal} kcal)` : ''}</span>
                 <span className="text-lg font-black text-emerald-400">{topKcal} kcal</span>
                 <span className="text-[11px] text-zinc-300 block">P:{topP}g • K:{topK}g • Y:{topY}g</span>
               </div>
@@ -972,9 +1090,9 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                 <button type="button" onClick={() => setPorsiyonModal(null)} className="flex-1 py-2.5 rounded-xl bg-zinc-800 text-xs font-bold">İptal</button>
                 <button type="button" onClick={() => {
                   kullaniciOlcuDuzeltmesiKaydet(adInput, seciliServingId, birimGramInput);
-                  const ekSivi = sivi && siviMl > 0 ? { id: sivi.id, ad: sivi.ad, ml: siviMl, kcal: Math.round((sivi.kcal100 * siviMl) / 100), suKatsayi: sivi.suKatsayi } : null;
+                  const ekSivi = sivi && siviMl > 0 ? { id: sivi.id, ad: sivi.ad, ml: siviMl, kcal: siviKcal, suKatsayi: sivi.suKatsayi } : null;
                   if (ekSivi?.suKatsayi > 0) setSuKayitlari((p) => ({ ...p, [seciliTarih]: (p[seciliTarih] || 0) + Math.round(ekSivi.ml * ekSivi.suKatsayi) }));
-                  const etiket = `${adInput} (${miktarInput} ${h.seciliServing.etiket}, ${h.toplamGram}g${porsiyonModal.durumSor ? ` • ${stateInput === 'raw' ? 'Pişmemiş' : 'Pişmiş'}` : ''}${ekSivi ? ` + ${ekSivi.ml}ml ${ekSivi.ad}` : ''})`;
+                  const etiket = `${adInput} (${miktarInput} ${h.seciliServing.etiket}, ${h.toplamGram}g${porsiyonModal.durumSor ? ` • ${stateInput === 'raw' ? 'Pişmemiş' : 'Pişmiş'}` : ''}${ekSivi ? ` + ${ekSivi.ml}ml ${ekSivi.ad} (+${ekSivi.kcal} kcal)` : ''})`;
                   const guncelUrun = { ...aktifBesin, varsayilanDurum: stateInput, [stateInput === 'raw' ? 'raw100' : 'cooked100']: baz };
 
                   if (porsiyonModal.hedefMod === 'sabit_yeni') {
@@ -989,6 +1107,9 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                     const kalem = { id: porsiyonModal.duzenleId || ('k-' + Date.now() + Math.random()), temelAd: adInput, ad: etiket, ekSivi, pisirmeYaglari: [], kcal: topKcal, p: topP, k: topK, y: topY, kaynakUrun: guncelUrun, seciliServingId, seciliMiktar: miktarInput, seciliDurum: stateInput };
                     setOgunKalemleri((p) => porsiyonModal.duzenleId ? p.map((x) => (x.id === porsiyonModal.duzenleId ? kalem : x)) : [...p, kalem]);
                     setHedefKalemId(kalem.id);
+                    if (porsiyonModal.kaynakAdayUid) {
+                      setOnayAdaylari((p) => p.filter((x) => x.uid !== porsiyonModal.kaynakAdayUid));
+                    }
                   }
                   setPorsiyonModal(null);
                 }} className="flex-1 py-2.5 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-extrabold">Uygula</button>
@@ -998,13 +1119,12 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
         );
       })()}
 
-      {/* ==================== ÖĞÜN / APERATİF / ESKİ ANTRENMAN MODALI ==================== */}
+      {/* ==================== ÖĞÜN / APERATİF / ANTRENMAN MODALI ==================== */}
       {modalTur && (
         <div className="fixed inset-0 bg-black/85 flex items-end sm:items-center justify-center z-50 p-3">
           <form onSubmit={kayitKaydet} className="bg-zinc-900 border border-zinc-800 w-full max-w-md rounded-3xl p-5 space-y-3 max-h-[92vh] overflow-y-auto">
             <h3 className="text-base font-extrabold text-white">{modalTur === 'aktivite' ? 'Antrenman & Egzersiz Ekle' : modalTur === 'aperatif' ? 'Aperatif Ekle' : 'Öğün Ekle'}</h3>
 
-            {/* ESKİ ANTRENMAN BÖLÜMÜ (AI + HAZIR SPOR + SÜRE + YOĞUNLUK + MANUEL KCAL) */}
             {modalTur === 'aktivite' ? (
               <div className="space-y-3">
                 <div className="bg-zinc-950 border border-orange-500/30 rounded-2xl p-3 space-y-2">
@@ -1016,7 +1136,7 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                       if (!sporAiNotu.trim()) return;
                       setSporAiYukleniyor(true);
                       try {
-                        const y = await geminiMetinSor(`Kilo: ${profil.kilo || 75} kg. Egzersiz: "${sporAiNotu}". Yakılan kaloriyi JSON döndür: {"kcal":340,"sureDk":50}`, profil.apiKey);
+                        const y = await geminiMetinSor(`Kilo: ${profil.kilo || 75} kg. Egzersiz: "${sporAiNotu}". Yakılan kaloriyi JSON döndür: {"kcal":340,"sureDk":50}`, profil.apiKey || kaliciApiKeyOku());
                         const o = guvenliJsonCoz(y, 'object');
                         if (o.kcal) setManuelSporKcal(String(Math.round(Number(o.kcal))));
                         if (o.sureDk) setSureDk(String(Math.round(Number(o.sureDk))));
@@ -1065,7 +1185,6 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                   <label className="cursor-pointer bg-emerald-500/15 text-emerald-300 px-2.5 rounded-xl flex items-center"><ImagePlus size={16} /><input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => fotoAnaliz(r.result); r.readAsDataURL(f); }} className="hidden" /></label>
                 </div>
 
-                {/* Yerel Katalog Önerileri + Ücretsiz Paketli Türkiye Ürün DB Butonu */}
                 {aiNotu.trim().length >= 2 && (
                   <div className="space-y-1">
                     {oneriler.map((o) => (
@@ -1087,7 +1206,7 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                 )}
                 {aiHata && <p className="text-[11px] text-rose-400">{aiHata}</p>}
 
-                {/* AKILLI DOĞRULAMA KARTLARI (SADECE GEREKLİ ÖLÇÜLER + SADECE GEREKİRSE PİŞMİŞ/ÇİĞ) */}
+                {/* AKILLI DOĞRULAMA KARTLARI */}
                 {onayAdaylari.map((aday) => {
                   const servings = besinServingsGetir(aday.besin);
                   const pismisHesap = dogrulanmisBesinHesapla(aday.besin, aday.servingId, aday.miktar, 'cooked');
@@ -1096,6 +1215,11 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                   const durumEtiket = aday.besin.durumSor
                     ? (aday.durum === 'raw' ? (aday.besin.cigEtiket || 'Pişmemiş') : (aday.besin.pismisEtiket || 'Pişmiş'))
                     : '';
+                  const seciliSiviObj = tumKarisimSivilari.find((k) => k.id === aday.karisimId && k.id !== 'none');
+                  const siviMlVal = seciliSiviObj ? Math.max(0, Number(aday.karisimMl) || 0) : 0;
+                  const ekSiviKcal = seciliSiviObj ? Math.round((seciliSiviObj.kcal100 * siviMlVal) / 100) : 0;
+                  const toplamAdayKcal = aktifHesap.kcal + ekSiviKcal;
+                  const karisimGoster = aday.besin.karisimSor || aday.besin.kategori === 'sporcu_takviyesi' || /protein|toz|whey|yulaf|kahve|shak/i.test(aday.besin.ad);
 
                   return (
                     <div key={aday.uid} className="bg-zinc-950 border-2 border-emerald-500/50 rounded-2xl p-3 space-y-2.5 shadow-lg">
@@ -1107,7 +1231,6 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                         <button type="button" onClick={() => setOnayAdaylari((p) => p.filter((x) => x.uid !== aday.uid))} className="text-zinc-500 text-xs">✕</button>
                       </div>
 
-                      {/* Sadece o besine uygun ölçü birimleri + Miktar */}
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap gap-1">
                           {servings.map((s) => (
@@ -1123,7 +1246,6 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                         </div>
                       </div>
 
-                      {/* SADECE durumSor === true İSE Pişmiş/Pişmemiş Sorar */}
                       {aday.besin.durumSor && (
                         <div className="space-y-1">
                           <span className="text-[10px] font-bold text-zinc-400 block">Pişmiş mi, Pişmemiş mi?</span>
@@ -1155,27 +1277,48 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                         </div>
                       )}
 
-                      {aday.besin.karisimSor && (
-                        <div className="flex items-center gap-1 flex-wrap">
-                          <span className="text-[10px] text-sky-300">Sıvı Karışımı:</span>
-                          {['none', 'su', 'sut_yarim'].map((sid) => {
-                            const sObj = KARISIM_SIVILARI.find((k) => k.id === sid);
-                            return <button key={sid} type="button" onClick={() => setOnayAdaylari((p) => p.map((x) => (x.uid === aday.uid ? { ...x, karisimId: sid } : x)))} className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${aday.karisimId === sid ? 'bg-sky-500 text-zinc-950' : 'bg-zinc-900 text-zinc-400'}`}>{sid === 'none' ? 'Sade' : `${sObj.ad} (200ml)`}</button>;
-                          })}
+                      {karisimGoster && (
+                        <div className="bg-zinc-900/90 border border-sky-500/30 rounded-xl p-2 space-y-1.5">
+                          <span className="text-[10px] text-sky-300 font-bold block">Sıvı Karışımı (Süt / Su):</span>
+                          <div className="flex items-center gap-1 flex-wrap">
+                            <button type="button" onClick={() => setOnayAdaylari((p) => p.map((x) => (x.uid === aday.uid ? { ...x, karisimId: 'none' } : x)))} className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${aday.karisimId === 'none' ? 'bg-zinc-700 text-white' : 'bg-zinc-950 text-zinc-400'}`}>Sade</button>
+                            {tumKarisimSivilari.filter((k) => k.id !== 'none').map((sObj) => (
+                              <button key={sObj.id} type="button" onClick={() => setOnayAdaylari((p) => p.map((x) => (x.uid === aday.uid ? { ...x, karisimId: sObj.id } : x)))} className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${aday.karisimId === sObj.id ? 'bg-sky-500 text-zinc-950' : 'bg-zinc-950 text-zinc-300'}`}>
+                                {sObj.ad} ({sObj.kcal100}kcal/100ml)
+                              </button>
+                            ))}
+                          </div>
+                          {aday.karisimId !== 'none' && seciliSiviObj && (
+                            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                              <input
+                                type="number"
+                                min="0"
+                                step="10"
+                                value={aday.karisimMl}
+                                onChange={(e) => setOnayAdaylari((p) => p.map((x) => (x.uid === aday.uid ? { ...x, karisimMl: e.target.value } : x)))}
+                                className="w-16 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-0.5 text-[11px] font-bold text-white"
+                              />
+                              <span className="text-[10px] text-zinc-400">ml</span>
+                              {[100, 200, 250, 300].map((m) => (
+                                <button key={m} type="button" onClick={() => setOnayAdaylari((p) => p.map((x) => (x.uid === aday.uid ? { ...x, karisimMl: m } : x)))} className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${Number(aday.karisimMl) === m ? 'bg-sky-500/30 text-sky-200 border border-sky-400' : 'bg-zinc-950 text-zinc-400'}`}>{m}ml</button>
+                              ))}
+                              <span className="text-[10px] font-extrabold text-sky-300 ml-auto">+{ekSiviKcal} kcal</span>
+                            </div>
+                          )}
                         </div>
                       )}
 
                       <div className="flex gap-1.5">
-                        <button type="button" onClick={() => { modalAc(aday.besin, 'modal', null, { servingId: aday.servingId, miktar: aday.miktar, state: aday.durum }); setOnayAdaylari((p) => p.filter((x) => x.uid !== aday.uid)); }} className="px-3 py-2 rounded-xl bg-zinc-800 text-[11px] font-bold text-zinc-300">Detay</button>
+                        <button type="button" onClick={() => modalAc(aday.besin, 'modal', null, { servingId: aday.servingId, miktar: aday.miktar, state: aday.durum, karisimId: aday.karisimId, karisimMl: aday.karisimMl, kaynakAdayUid: aday.uid })} className="px-3 py-2 rounded-xl bg-zinc-800 text-[11px] font-bold text-zinc-300">Detay</button>
                         <button type="button" onClick={() => adaySepeteEkle(aday)} className="flex-1 py-2 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-black flex items-center justify-center gap-1">
-                          <Check size={15} /> Evet, {aday.miktar} {aktifHesap.seciliServing.etiket}{durumEtiket ? ` ${durumEtiket}` : ''} ({aktifHesap.kcal} kcal)
+                          <Check size={15} /> Evet, {aday.miktar} {aktifHesap.seciliServing.etiket}{durumEtiket ? ` ${durumEtiket}` : ''}{seciliSiviObj ? ` + ${siviMlVal}ml ${seciliSiviObj.ad}` : ''} ({toplamAdayKcal} kcal)
                         </button>
                       </div>
                     </div>
                   );
                 })}
 
-                {/* EKLENEN ÖĞÜN KALEMLERİ (PİŞİRME YAĞI İÇİNDE GÖRÜNÜR) */}
+                {/* EKLENEN ÖĞÜN KALEMLERİ */}
                 {ogunKalemleri.map((k) => (
                   <div key={k.id} onClick={() => setHedefKalemId(k.id)} className={`p-2.5 rounded-2xl bg-zinc-950 border ${hedefKalemId === k.id ? 'border-lime-500/50' : 'border-zinc-800'} space-y-1.5`}>
                     <div className="flex items-center justify-between gap-2">
@@ -1199,33 +1342,43 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
                   </div>
                 ))}
 
-                {/* AÇIKLAMALI PİŞİRME / SOS YAĞI KUTUSU (AYRI EKLEMEZ, YEMEĞİN İÇİNE İŞLER) */}
-                <div className="bg-zinc-950 border border-lime-500/30 rounded-2xl p-2.5 space-y-2">
-                  <div>
-                    <span className="text-[11px] font-extrabold text-lime-300 block">🍳 Yemeğe Pişirme / Sos Yağı Ekledin mi? (Opsiyonel)</span>
-                    <span className="text-[10px] text-zinc-400 block">
-                      {ogunKalemleri.length > 0
-                        ? `Seçtiğin yağ ayrı kayıt açmaz; "${(ogunKalemleri.find((x) => x.id === hedefKalemId) || ogunKalemleri[ogunKalemleri.length - 1]).temelAd}" yemeğinin içine otomatik eklenir.`
-                        : 'Önce yukarıdan yemeğini ekle, sonra kullandığın yağı seçerek içine işleyebilirsin.'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    {YAG_TURLERI.map((y) => (
-                      <button key={y.id} type="button" onClick={() => setSeciliYagId(y.id)} className={`px-2 py-1 rounded-lg text-[10px] font-extrabold ${seciliYagId === y.id ? 'bg-lime-400 text-zinc-950' : 'bg-zinc-900 text-zinc-300'}`}>{y.ad}</button>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {YAG_OLCULERI.map((o) => {
-                      const aktifYag = YAG_TURLERI.find((x) => x.id === seciliYagId) || YAG_TURLERI[0];
-                      const kcal = Math.round((aktifYag.kcal100 * o.miktar) / 100);
-                      return (
-                        <button key={o.etiket} type="button" onClick={() => yemeginIcineYagEkle(o)} className="py-1.5 px-1 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-lime-400 text-center">
-                          <span className="text-[10px] font-bold text-lime-300 block">{o.etiket}</span>
-                          <span className="text-[9px] text-zinc-400">+{kcal} kcal</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                {/* KOMPAKT PİŞİRME / SOS YAĞI BUTONU & AÇILIR PANELİ */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setYagPanelAcik((v) => !v)}
+                    className="w-full py-2 px-3 rounded-xl bg-zinc-950 border border-lime-500/30 hover:border-lime-400/60 flex items-center justify-between text-xs"
+                  >
+                    <span className="font-bold text-lime-300">🍳 Pişirme / Sos Yağı Ekle</span>
+                    <span className="text-[10px] text-zinc-400">{yagPanelAcik ? 'Gizle ▲' : 'Aç ▼'}</span>
+                  </button>
+
+                  {yagPanelAcik && (
+                    <div className="mt-1.5 bg-zinc-950 border border-lime-500/30 rounded-2xl p-2.5 space-y-2">
+                      <span className="text-[10px] text-zinc-400 block">
+                        {ogunKalemleri.length > 0
+                          ? `Seçtiğin yağ "${(ogunKalemleri.find((x) => x.id === hedefKalemId) || ogunKalemleri[ogunKalemleri.length - 1]).temelAd}" yemeğinin içine eklenir.`
+                          : 'Önce yukarıdan yemeğini ekle, sonra kullandığın yağı seç.'}
+                      </span>
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {YAG_TURLERI.map((y) => (
+                          <button key={y.id} type="button" onClick={() => setSeciliYagId(y.id)} className={`px-2 py-1 rounded-lg text-[10px] font-extrabold ${seciliYagId === y.id ? 'bg-lime-400 text-zinc-950' : 'bg-zinc-900 text-zinc-300'}`}>{y.ad}</button>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1">
+                        {YAG_OLCULERI.map((o) => {
+                          const aktifYag = YAG_TURLERI.find((x) => x.id === seciliYagId) || YAG_TURLERI[0];
+                          const kcal = Math.round((aktifYag.kcal100 * o.miktar) / 100);
+                          return (
+                            <button key={o.etiket} type="button" onClick={() => yemeginIcineYagEkle(o)} className="py-1.5 px-1 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-lime-400 text-center">
+                              <span className="text-[10px] font-bold text-lime-300 block">{o.etiket}</span>
+                              <span className="text-[9px] text-zinc-400">+{kcal} kcal</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-2.5 flex justify-between items-center">
@@ -1240,7 +1393,7 @@ Kullanıcı girdisi: "${aiSorulacaklar.join(' | ')}"
             )}
 
             <div className="flex gap-2">
-              <button type="button" onClick={() => { dinlemeAktifRef.current = false; setModalTur(null); setOgunKalemleri([]); setOnayAdaylari([]); }} className="flex-1 py-3 rounded-2xl bg-zinc-800 text-xs font-bold">Vazgeç</button>
+              <button type="button" onClick={() => { dinlemeAktifRef.current = false; setModalTur(null); setOgunKalemleri([]); setOnayAdaylari([]); setYagPanelAcik(false); }} className="flex-1 py-3 rounded-2xl bg-zinc-800 text-xs font-bold">Vazgeç</button>
               <button type="submit" className="flex-1 py-3 rounded-2xl bg-emerald-500 text-zinc-950 text-xs font-black">{modalTur === 'aktivite' ? 'Antrenmanı Kaydet' : 'Öğünü Kaydet'}</button>
             </div>
           </form>
