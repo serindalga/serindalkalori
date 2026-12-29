@@ -1,0 +1,7 @@
+[
+  {
+    "file": "src/veri.js",
+    "find": "export const geminiMetinSor = async (prompt, apiKey) => {",
+    "replace": "export const geminiMetinSor = async (prompt, apiKey) => {\n  const models = Array.isArray(globalThis.GEMINI_FALLBACK_MODELS) ? globalThis.GEMINI_FALLBACK_MODELS : [GEMINI_MODEL, \"gemini-3.5-flash-lite\"];\n  const key = (apiKey || kaliciApiKeyOku()).trim();\n  if (!key) throw new Error(\"Profil sekmesinden Gemini API anahtarını girmelisin.\");\n  let err=\"API hatası\";\n  for (const m of models){ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`,{method:\"POST\",headers:{\"Content-Type\":\"application/json\"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})}); const d=await r.json(); if(r.ok) return d.candidates?.[0]?.content?.parts?.[0]?.text||\"\"; err=d.error?.message||err; }\n  throw new Error(err);\n//__OLD_GEMINI_METIN_SOR__"
+  }
+]

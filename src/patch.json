@@ -1,0 +1,7 @@
+[
+  {
+    "file": "src/veri.js",
+    "find": "export const GEMINI_MODEL = 'gemini-2.5-flash';",
+    "replace": "export const GEMINI_MODEL = 'gemini-3.8-flash';\nexport const GEMINI_FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];"
+  }
+]
