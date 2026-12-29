@@ -140,7 +140,9 @@ export default function ProfilSekmesi({
       <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 space-y-2">
         <div className="flex justify-between items-center">
           <span className="text-xs font-bold text-emerald-400">Gemini API Anahtarı</span>
-          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-[10px] text-sky-400 underline font-bold">Anahtarımı Al ↗</a>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-[10px] text-sky-400 underline font-bold">
+            Anahtarımı Al ↗
+          </a>
         </div>
         <input
           type="password"
@@ -160,7 +162,9 @@ export default function ProfilSekmesi({
                 key={h.id}
                 type="button"
                 onClick={() => hedefTipiSec(h.id)}
-                className={`py-2 rounded-lg text-xs font-extrabold ${profil.kiloHedefTipi === h.id ? 'bg-emerald-500 text-zinc-950' : 'text-zinc-400'}`}
+                className={`py-2 rounded-lg text-xs font-extrabold ${
+                  profil.kiloHedefTipi === h.id ? 'bg-emerald-500 text-zinc-950' : 'text-zinc-400'
+                }`}
               >
                 {h.ad}
               </button>
@@ -171,14 +175,22 @@ export default function ProfilSekmesi({
         <div className="grid grid-cols-3 gap-2">
           <div>
             <label className="text-[11px] text-zinc-400 block mb-1">Cinsiyet</label>
-            <select value={profil.cinsiyet} onChange={(e) => setProfil((prev) => ({ ...prev, cinsiyet: e.target.value }))} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-white">
+            <select
+              value={profil.cinsiyet}
+              onChange={(e) => setProfil((prev) => ({ ...prev, cinsiyet: e.target.value }))}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-white"
+            >
               <option value="erkek">Erkek</option>
               <option value="kadin">Kadın</option>
             </select>
           </div>
           <div>
             <label className="text-[11px] text-zinc-400 block mb-1">Aktivite</label>
-            <select value={profil.aktiviteSeviyesi} onChange={(e) => setProfil((prev) => ({ ...prev, aktiviteSeviyesi: e.target.value, manuelHedefAktif: false }))} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-white">
+            <select
+              value={profil.aktiviteSeviyesi}
+              onChange={(e) => setProfil((prev) => ({ ...prev, aktiviteSeviyesi: e.target.value, manuelHedefAktif: false }))}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-white"
+            >
               <option value="dusuk">Düşük</option>
               <option value="orta">Orta</option>
               <option value="yuksek">Yüksek</option>
@@ -186,7 +198,11 @@ export default function ProfilSekmesi({
           </div>
           <div>
             <label className="text-[11px] text-zinc-400 block mb-1">Beslenme</label>
-            <select value={profil.diyetTipi} onChange={(e) => setProfil((prev) => ({ ...prev, diyetTipi: e.target.value, manuelHedefAktif: false }))} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-white">
+            <select
+              value={profil.diyetTipi}
+              onChange={(e) => setProfil((prev) => ({ ...prev, diyetTipi: e.target.value, manuelHedefAktif: false }))}
+              className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-2.5 py-2 text-xs text-white"
+            >
               <option value="dengeli">Dengeli</option>
               <option value="low_carb">Low Carb</option>
               <option value="keto">Ketojenik</option>
@@ -273,11 +289,17 @@ export default function ProfilSekmesi({
       </div>
 
       <div ref={olcuBoxRef} className="bg-zinc-900 border border-purple-500/30 rounded-3xl p-4 space-y-3">
-        <span className="text-xs font-bold text-purple-400 flex items-center gap-1.5"><Ruler size={15} /> Vücut Ölçüleri (cm)</span>
+        <span className="text-xs font-bold text-purple-400 flex items-center gap-1.5">
+          <Ruler size={15} /> Vücut Ölçüleri (cm)
+        </span>
         <div className="flex items-center gap-1.5">
-          <button type="button" onClick={() => olcuTarihKaydir(-1)} className="p-2 rounded-xl bg-zinc-950 border border-zinc-800"><ChevronLeft size={16} /></button>
+          <button type="button" onClick={() => olcuTarihKaydir(-1)} className="p-2 rounded-xl bg-zinc-950 border border-zinc-800">
+            <ChevronLeft size={16} />
+          </button>
           <input type="date" value={olcuTarihi} onChange={(e) => setOlcuTarihi(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-bold text-white [color-scheme:dark]" />
-          <button type="button" onClick={() => olcuTarihKaydir(1)} className="p-2 rounded-xl bg-zinc-950 border border-zinc-800"><ChevronRight size={16} /></button>
+          <button type="button" onClick={() => olcuTarihKaydir(1)} className="p-2 rounded-xl bg-zinc-950 border border-zinc-800">
+            <ChevronRight size={16} />
+          </button>
         </div>
         <div className="grid grid-cols-3 gap-2">
           {[{ k: 'bel', l: 'Bel' }, { k: 'gogus', l: 'Göğüs' }, { k: 'kol', l: 'Kol' }, { k: 'omuz', l: 'Omuz' }, { k: 'kalca', l: 'Kalça' }].map((item) => (
@@ -320,7 +342,9 @@ export default function ProfilSekmesi({
                 className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 flex items-center justify-between text-[11px] cursor-pointer"
               >
                 <div>
-                  <span className="font-bold text-purple-300 flex items-center gap-1"><Pencil size={11} /> {formatliTarihBaslik ? formatliTarihBaslik(o.iso) : o.iso}</span>
+                  <span className="font-bold text-purple-300 flex items-center gap-1">
+                    <Pencil size={11} /> {formatliTarihBaslik ? formatliTarihBaslik(o.iso) : o.iso}
+                  </span>
                   <span className="text-zinc-400">
                     {o.bel ? `Bel:${o.bel} ` : ''}
                     {o.gogus ? `Göğüs:${o.gogus} ` : ''}

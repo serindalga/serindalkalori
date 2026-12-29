@@ -1,5 +1,5 @@
 export const GEMINI_MODEL = 'gemini-2.5-flash';
-export const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+export const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 export const BESIN_ONBELLEK_KEY = 'besin_onbellek_v2';
 export const KULLANICI_OLCU_KEY = 'kullanici_olcu_duzeltmeleri_v1';
 
@@ -51,7 +51,10 @@ export const geminiMetinSor = async (prompt, apiKey) => {
   for (const model of models) {
     try {
       const res = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key),
+        'https://generativelanguage.googleapis.com/v1beta/models/' +
+          model +
+          ':generateContent?key=' +
+          encodeURIComponent(key),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -70,7 +73,9 @@ export const geminiMetinSor = async (prompt, apiKey) => {
 
 export async function yemekAnalizEt(metinOrGorsel, opts = {}) {
   const isObj = typeof metinOrGorsel === 'object' && metinOrGorsel !== null;
-  const metin = isObj ? metinOrGorsel.metin || metinOrGorsel.prompt || '' : String(metinOrGorsel || '');
+  const metin = isObj
+    ? metinOrGorsel.metin || metinOrGorsel.prompt || ''
+    : String(metinOrGorsel || '');
   const prompt =
     opts?.prompt ||
     `Şu yemeğin tahmini kalori ve makro (protein, karbonhidrat, yağ) değerlerini JSON olarak döndür: ${metin}`;
@@ -174,7 +179,6 @@ export const KATEGORI_OLCU_PROFILLERI = {
 };
 
 export const BESIN_VERITABANI = [
-  // --- SARMA / DOLMA / BÖREK / HAMUR İŞLERİ ---
   {
     id: 'zeytinyagli_yaprak_sarmasi',
     ad: 'Zeytinyağlı Yaprak Sarması',
@@ -332,8 +336,6 @@ export const BESIN_VERITABANI = [
       { id: 'gram', etiket: 'Gram', unit: 'g', grams: 1, rawGrams: 1, varsayilan: 65 },
     ],
   },
-
-  // --- TAHIL / PİLAV / MAKARNA / BAKLİYAT ---
   {
     id: 'pirinc_pilavi',
     ad: 'Pirinç Pilavı',
@@ -479,8 +481,6 @@ export const BESIN_VERITABANI = [
     cooked100: { kcal: 108, p: 5.8, k: 4.2, y: 7.5 },
     servings: KATEGORI_OLCU_PROFILLERI.ev_yemegi,
   },
-
-  // --- ET / TAVUK / BALIK / KÖFTE ---
   {
     id: 'tavuk_gogsu',
     ad: 'Tavuk Göğsü (Izgara / Haşlama)',
@@ -590,8 +590,6 @@ export const BESIN_VERITABANI = [
     cooked100: { kcal: 198, p: 23.0, k: 2.5, y: 10.5 },
     servings: KATEGORI_OLCU_PROFILLERI.et_tavuk_balik,
   },
-
-  // --- SÜT ÜRÜNLERİ & KAHVALTILIKLAR ---
   {
     id: 'yogurt',
     ad: 'Ev / Tam Yağlı Yoğurt',
@@ -727,8 +725,6 @@ export const BESIN_VERITABANI = [
     cooked100: { kcal: 595, p: 25.0, k: 16.0, y: 49.0 },
     servings: KATEGORI_OLCU_PROFILLERI.tohum_yag,
   },
-
-  // --- MEYVE / SEBZE & KURUYEMİŞLER ---
   {
     id: 'muz',
     ad: 'Muz',
@@ -800,8 +796,6 @@ export const BESIN_VERITABANI = [
       { id: 'gram', etiket: 'Gram', unit: 'g', grams: 1, rawGrams: 1, varsayilan: 20 },
     ],
   },
-
-  // --- TÜRKİYE SPORCU TAKVİYELERİ ---
   {
     id: 'hiq_puding',
     ad: 'HIQ Protein Puding',
@@ -846,8 +840,6 @@ export const BESIN_VERITABANI = [
       { id: 'gram', etiket: 'Gram', unit: 'g', grams: 1, rawGrams: 1, varsayilan: 50 },
     ],
   },
-
-  // --- İÇECEKLER ---
   {
     id: 'filtre_kahve',
     ad: 'Filtre / Türk Kahvesi (Şekersiz)',
@@ -1097,17 +1089,56 @@ export const metinAyristir = (ham = '') => {
   };
 };
 
+const NITELEYICI_KELIMELER = new Set([
+  'sos', 'soslu', 'yogurtlu', 'kremali', 'acili', 'peynirli',
+  'mantarli', 'kiymali', 'tavuklu', 'etli', 'firinda', 'kizarmis',
+  'baharatli', 'sarimsakli', 'domatesli', 'sebzeli',
+]);
+
 export const katalogdaBesinBul = (sorgu = '', ekstra = []) => {
   const n = trNorm(sorgu);
   if (!n) return [];
-  const havuz = [...ekstra, ...BESIN_VERITABANI];
-  return havuz.filter((item) => {
-    if (!item?.ad || item.hazirOgunMu) return false;
-    const tetikler = (item.tetikleyiciler || []).map(trNorm);
-    if (tetikler.some((t) => t === n || n.includes(t))) return true;
-    const adNorm = trNorm(item.ad);
-    return adNorm.includes(n) || n.split(/\s+/).every((k) => k && adNorm.includes(k));
-  });
+  const kelimeler = n.split(/\s+/).filter(Boolean);
+  const havuz = [...ekstra, ...BESIN_VERITABANI].filter((item) => item?.ad && !item.hazirOgunMu);
+
+  const puanli = havuz
+    .map((item) => {
+      const adNorm = trNorm(item.ad);
+      const tetikler = (item.tetikleyiciler || []).map(trNorm);
+      const birlesikMetin = `${adNorm} ${tetikler.join(' ')}`;
+
+      if (adNorm === n || tetikler.includes(n)) {
+        return { item, skor: 100 };
+      }
+
+      const tumKelimelerVar = kelimeler.every(
+        (k) => adNorm.includes(k) || tetikler.some((t) => t.includes(k))
+      );
+      if (tumKelimelerVar) {
+        return { item, skor: 80 - Math.max(0, adNorm.length - n.length) * 0.1 };
+      }
+
+      // Kullanıcı özel bir niteleyici yazdıysa (örn. "soslu makarna", "yoğurtlu sos")
+      // ve ürün metninde o niteleyici yoksa alakasız sade ürünü döndürme.
+      const sorguNiteleyicileri = kelimeler.filter((k) => NITELEYICI_KELIMELER.has(k));
+      if (sorguNiteleyicileri.length > 0) {
+        const niteleyiciEslesiyor = sorguNiteleyicileri.every((k) => birlesikMetin.includes(k));
+        if (!niteleyiciEslesiyor) return null;
+      }
+
+      if (kelimeler.length === 1) {
+        const tek = kelimeler[0];
+        if (adNorm.includes(tek) || tetikler.some((t) => t.includes(tek))) {
+          return { item, skor: 50 };
+        }
+      }
+
+      return null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.skor - a.skor);
+
+  return puanli.map((x) => x.item);
 };
 
 export const openFoodFactsTurkiyeAra = async (sorgu = '') => {
